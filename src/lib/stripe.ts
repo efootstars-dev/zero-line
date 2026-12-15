@@ -2,15 +2,18 @@ import Stripe from "stripe";
 
 let stripeClient: Stripe | null = null;
 
-export function getStripeClient(): Stripe {
+export function getStripe(): Stripe {
+  const secretKey = process.env.STRIPE_SECRET_KEY;
+
+  if (!secretKey) {
+    throw new Error("Missing STRIPE_SECRET_KEY environment variable.");
+  }
+
   if (!stripeClient) {
-    const secretKey = process.env.STRIPE_SECRET_KEY;
-    if (!secretKey) {
-      throw new Error("Missing STRIPE_SECRET_KEY environment variable.");
-    }
     stripeClient = new Stripe(secretKey, {
-      apiVersion: "2025-01-27.acacia",
+      apiVersion: "2025-02-24.acacia",
     });
   }
+
   return stripeClient;
 }
