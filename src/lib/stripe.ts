@@ -17,3 +17,5 @@ export function getStripe(): Stripe {
 
   return stripeClient;
 }
+
+export const getStripeClient = getStripe;
