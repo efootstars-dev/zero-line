@@ -15,16 +15,16 @@ type ProductRow = {
   page_count: number | null;
 };
 
-const TRADING_FOUNDATION_FALLBACK: ProductRow = {
-  id: "trading-foundation",
-  slug: "trading-foundation",
-  title: "Trading Foundation",
-  subtitle: "Market Structure, Price Action, Risk Management and Execution",
+const TRADING_FOUNDATIONS_FALLBACK: ProductRow = {
+  id: "trading-foundations",
+  slug: "trading-foundations",
+  title: "Trading Foundations",
+  subtitle: "Markets, Orders, Charts, Risk, Psychology & Trading Plan",
   description:
-    "A structured trading manual focused on reading market context, managing risk per trade, and executing with discipline.",
+    "Beginner self-study guide across six modules with practice questions, explained answers, cheat sheets, glossary, and final assessment.",
   price_cents: 2400,
   currency: "USD",
-  page_count: null,
+  page_count: 54,
 };
 
 export default async function HomePage() {
@@ -35,15 +35,19 @@ export default async function HomePage() {
 
   const { data: product } = await supabase
     .from("products")
-    .select("id, slug, title, subtitle, description, price_cents, currency, page_count")
+    .select(
+      "id, slug, title, subtitle, description, price_cents, currency, page_count"
+    )
     .eq("is_active", true)
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
 
-  const book: ProductRow = product ?? TRADING_FOUNDATION_FALLBACK;
-  const checkoutUrl = process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK || "/login";
-  const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@zerolinetrading.com";
+  const book: ProductRow = product ?? TRADING_FOUNDATIONS_FALLBACK;
+  const checkoutUrl =
+    process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK || "/login";
+  const supportEmail =
+    process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@zerolinetrading.com";
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col justify-between">
@@ -108,13 +112,13 @@ export default async function HomePage() {
             </p>
 
             <h1 className="text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">
-              Build a solid foundation in financial market trading.
+              Understand financial markets from zero, step by step.
             </h1>
 
             <p className="text-base leading-relaxed text-slate-600 sm:text-lg">
-              Practical trading education centered on market structure, risk
-              control, and consistent execution. Purchase the book directly and
-              unlock your digital library with your student login.
+              Beginner self-study education covering how markets work, order
+              types, reading charts, risk sizing, trading psychology, and
+              building a plan—with practice questions and tools.
             </p>
 
             <div className="flex flex-wrap items-center gap-4 pt-2">
@@ -122,7 +126,8 @@ export default async function HomePage() {
                 href={checkoutUrl}
                 className="rounded-md bg-slate-900 px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
               >
-                Buy {book.title} ({formatCurrency(book.price_cents, book.currency)})
+                Buy {book.title} (
+                {formatCurrency(book.price_cents, book.currency)})
               </a>
 
               <Link
@@ -139,10 +144,12 @@ export default async function HomePage() {
             <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
               <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                 <span className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-700">
-                  Digital Library Edition
+                  Standard Edition · 2026
                 </span>
                 <span className="font-mono text-xs text-slate-500">
-                  {book.page_count ? `${book.page_count} Pages` : "Instant Digital Access"}
+                  {book.page_count
+                    ? `${book.page_count} Pages`
+                    : "Instant Digital Access"}
                 </span>
               </div>
 
@@ -208,27 +215,27 @@ export default async function HomePage() {
 
           <div className="rounded-lg border border-slate-200 bg-white p-6">
             <p className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-700">
-              02. Open Library for Buyers
+              02. Member Library &amp; Chat
             </p>
             <h3 className="mt-2 text-base font-semibold text-slate-950">
-              Access {book.title} Anytime
+              Account Access &amp; In-App Chat
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
-              Sign in with your purchase email to unlock your personal library
-              and read your material.
+              Sign in with your account to use the member chat and open
+              purchased guides inside the platform reader.
             </p>
           </div>
 
           <div className="rounded-lg border border-slate-200 bg-white p-6">
             <p className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-700">
-              03. Student Q&amp;A
+              03. Pre-Account Inquiries
             </p>
             <h3 className="mt-2 text-base font-semibold text-slate-950">
-              Direct Support Channel
+              Email Support Before Signing Up
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
-              Have a question about the material or your purchase? Reach out
-              directly anytime.
+              Don&apos;t have an account yet? Send a question by email before
+              getting started.
             </p>
           </div>
         </section>
@@ -241,14 +248,14 @@ export default async function HomePage() {
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
             <div className="space-y-3 lg:col-span-7">
               <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-amber-700">
-                Student Support &amp; Direct Chat
+                Questions &amp; Member Support
               </p>
               <h2 className="text-2xl font-bold text-slate-950 sm:text-3xl">
-                Questions about {book.title} or trading concepts?
+                Questions about {book.title} or getting started?
               </h2>
               <p className="text-sm leading-relaxed text-slate-600 sm:text-base">
-                Send your question directly to get help with the book content,
-                checkout, or access to your student library.
+                Reach out by email if you don&apos;t have an account yet, or sign
+                in to your member area for direct in-app support and reading.
               </p>
             </div>
 
@@ -270,19 +277,19 @@ export default async function HomePage() {
         </section>
       </main>
 
-      {/* Floating Chat / Question Button */}
+      {/* Floating Email Question Button for Visitors */}
       <a
-        href={`mailto:${supportEmail}?subject=${encodeURIComponent(`ZERO LINE Student Question`)}`}
-        aria-label="Chat with ZERO LINE"
+        href={`mailto:${supportEmail}?subject=${encodeURIComponent(`ZERO LINE Question`)}`}
+        aria-label="Ask a Question by Email"
         className="fixed bottom-6 right-6 z-30 inline-flex items-center gap-2 rounded-full bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-slate-800"
       >
         <span className="h-2 w-2 rounded-full bg-emerald-400" />
-        Chat / Ask a Question
+        Ask a Question
       </a>
 
       <footer className="border-t border-slate-200 bg-white py-6 text-center font-mono text-xs text-slate-500">
-        ZERO LINE. Trading education only. Financial markets involve risk, and
-        nothing on this website constitutes financial or investment advice.
+        ZERO LINE. Educational only—not financial or investment advice.
+        Trading involves risk of loss.
       </footer>
     </div>
   );
