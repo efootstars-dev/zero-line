@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
+import BrandLogo from "@/components/BrandLogo";
 
 export const dynamic = "force-dynamic";
 
@@ -55,31 +56,41 @@ export default async function ReadBookPage({ params }: ReadPageProps) {
   const readerSrc = `/api/reader?productId=${encodeURIComponent(product.id)}`;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex flex-col">
-      <header className="border-b border-slate-800 bg-slate-900 px-6 py-4 flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <p className="font-mono text-xs uppercase tracking-wider text-amber-400">
-            ZERO LINE Reader
-          </p>
-          <h1 className="truncate text-base sm:text-lg font-bold">
-            {product.title}
-          </h1>
-        </div>
+    <div className="min-h-screen bg-obsidian text-slate-100 flex flex-col">
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-surface/95 px-6 py-3.5 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-5">
+            <Link href="/dashboard" className="inline-flex shrink-0 items-center">
+              <BrandLogo />
+            </Link>
 
-        <Link
-          href="/dashboard"
-          className="shrink-0 rounded-md border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-700"
-        >
-          Back to Library
-        </Link>
+            <span className="hidden h-4 w-px bg-white/15 sm:inline-block" />
+
+            <div className="min-w-0">
+              <p className="font-mono text-[11px] tracking-[0.18em] text-gold uppercase">
+                Reader Workspace
+              </p>
+              <h1 className="truncate text-sm font-semibold text-white sm:text-base">
+                {product.title}
+              </h1>
+            </div>
+          </div>
+
+          <Link
+            href="/dashboard"
+            className="shrink-0 rounded-xl border border-white/15 bg-surfaceElevated px-4 py-2 text-xs font-medium text-slate-200 transition hover:border-white/30 hover:text-white"
+          >
+            Back to Library
+          </Link>
+        </div>
       </header>
 
-      <main className="flex-1 p-4 sm:p-6">
-        <div className="mx-auto h-[80vh] max-w-6xl overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
+      <main className="flex flex-1 flex-col px-4 py-5 sm:px-6">
+        <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col overflow-hidden rounded-2xl border border-white/10 bg-surface shadow-lg">
           <iframe
             src={readerSrc}
             title={product.title}
-            className="h-full w-full border-0"
+            className="min-h-[82vh] w-full flex-1 border-0"
           />
         </div>
       </main>
