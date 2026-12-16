@@ -1,4 +1,4 @@
- import Link from "next/link";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUserWithProfile, isAdminUser } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -22,7 +22,7 @@ type LibraryProduct = {
 
 const FALLBACK_CATALOG: LibraryProduct[] = [
   {
-    id: "trading-foundations",
+    id: "prod_trading_foundations_std",
     slug: "trading-foundations",
     title: "Trading Foundations",
     subtitle:
@@ -54,9 +54,9 @@ export default async function DashboardPage() {
   const userEmail = user.email?.toLowerCase().trim() ?? "";
 
   const [
-    { data: activeProducts },
-    { data: ordersByUser },
-    { data: ordersByEmail },
+    { data: activeProducts, error: productsError },
+    { data: ordersByUser, error: ordersByUserError },
+    { data: ordersByEmail, error: ordersByEmailError },
   ] = await Promise.all([
     adminClient
       .from("products")
@@ -80,7 +80,7 @@ export default async function DashboardPage() {
           )
           .ilike("customer_email", userEmail)
           .order("created_at", { ascending: false })
-      : Promise.resolve({ data: [] }),
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
   const mergedOrdersMap = new Map<
@@ -335,6 +335,17 @@ export default async function DashboardPage() {
               </tbody>
             </table>
           </div>
+        </section>
+
+        <section className="rounded-2xl border border-amber-500/30 bg-obsidian p-4 font-mono text-xs text-slate-300 space-y-1">
+          <div>DEBUG user.id: {user.id}</div>
+          <div>DEBUG user.email: {user.email}</div>
+          <div>DEBUG ordersByUser count: {ordersByUser?.length ?? "null"}</div>
+          <div>DEBUG ordersByUser error: {ordersByUserError?.message ?? "none"}</div>
+          <div>DEBUG ordersByEmail count: {ordersByEmail?.length ?? "null"}</div>
+          <div>DEBUG ordersByEmail error: {ordersByEmailError?.message ?? "none"}</div>
+          <div>DEBUG activeProducts count: {activeProducts?.length ?? "null"}</div>
+          <div>DEBUG activeProducts error: {productsError?.message ?? "none"}</div>
         </section>
       </main>
     </div>
