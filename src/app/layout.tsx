@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import BrandLogo from "@/components/BrandLogo";
 import "./globals.css";
 
 const inter = Inter({
@@ -37,21 +38,18 @@ export default function RootLayout({
       <body className="flex min-h-screen flex-col bg-obsidian font-sans text-slate-100 antialiased">
         <div className="flex-1">{children}</div>
 
-        <footer className="border-t border-white/10 bg-surface/90">
+        <footer className="border-t border-white/10 bg-surface/95">
           <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-8 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <Link
-                href="/"
-                className="font-mono text-sm font-semibold tracking-[0.22em] text-gold uppercase"
-              >
-                ZERO LINE
+              <Link href="/" className="inline-flex items-center">
+                <BrandLogo />
               </Link>
-              <p className="mt-1.5 text-xs text-slate-400">
+              <p className="mt-2 text-xs text-slate-400">
                 Structured trading education, reader &amp; digital library.
               </p>
             </div>
 
-            <nav className="flex flex-wrap items-center gap-5 text-xs text-slate-400">
+            <nav className="flex flex-wrap items-center gap-6 text-xs text-slate-400">
               <Link href="/" className="transition hover:text-white">
                 Storefront
               </Link>
