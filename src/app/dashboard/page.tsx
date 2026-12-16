@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUserWithProfile, isAdminUser } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDateTime } from "@/lib/format";
+import SupportChat from "@/components/SupportChat";
 
 export const dynamic = "force-dynamic";
 
@@ -17,32 +18,34 @@ export default async function DashboardPage() {
   const adminClient = createAdminClient();
   const userEmail = user.email?.toLowerCase().trim() ?? "";
 
-  const { data: activeProducts } = await adminClient
-    .from("products")
-    .select(
-      "id, slug, title, subtitle, price_cents, currency, page_count, file_version"
-    )
-    .eq("is_active", true)
-    .order("created_at", { ascending: true });
+  const ordersFilter = userEmail
+    ? `user_id.eq.${user.id},customer_email.ilike.${userEmail}`
+    : `user_id.eq.${user.id}`;
 
-  const { data: allOrders } = await adminClient
-    .from("orders")
-    .select(
-      "id, user_id, customer_email, product_id, amount_cents, currency, status, paid_at, created_at"
-    )
-    .order("created_at", { ascending: false });
+  const [{ data: activeProducts }, { data: userOrders }] = await Promise.all([
+    adminClient
+      .from("products")
+      .select(
+        "id, slug, title, subtitle, price_cents, currency, page_count, file_version"
+      )
+      .eq("is_active", true)
+      .order("created_at", { ascending: true }),
+    adminClient
+      .from("orders")
+      .select(
+        "id, product_id, amount_cents, currency, status, paid_at, created_at"
+      )
+      .or(ordersFilter)
+      .order("created_at", { ascending: false }),
+  ]);
 
-  const userOrders = (allOrders ?? []).filter(
-    (order) =>
-      order.user_id === user.id ||
-      (userEmail && order.customer_email?.toLowerCase().trim() === userEmail)
+  const safeOrders = userOrders ?? [];
+  const unlockedProductIds = new Set(
+    safeOrders
+      .filter((order) => ["paid", "completed"].includes(order.status))
+      .map((order) => order.product_id)
   );
 
-  const paidOrders = userOrders.filter((order) =>
-    ["paid", "completed"].includes(order.status)
-  );
-
-  const unlockedProductIds = new Set(paidOrders.map((o) => o.product_id));
   const stripePaymentLink =
     process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK || "#";
 
@@ -160,6 +163,10 @@ export default async function DashboardPage() {
         </section>
 
         <section>
+          <SupportChat userEmail={user.email ?? ""} />
+        </section>
+
+        <section>
           <h2 className="text-xl font-semibold text-white">Order History</h2>
           <div className="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-surface">
             <table className="w-full text-left text-sm">
@@ -171,7 +178,7 @@ export default async function DashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/10">
-                {userOrders.length === 0 ? (
+                {safeOrders.length === 0 ? (
                   <tr>
                     <td
                       colSpan={3}
@@ -181,7 +188,7 @@ export default async function DashboardPage() {
                     </td>
                   </tr>
                 ) : (
-                  userOrders.map((order) => (
+                  safeOrders.map((order) => (
                     <tr key={order.id}>
                       <td className="px-4 py-3 font-mono text-xs text-slate-300">
                         {formatDateTime(order.paid_at || order.created_at)}
