@@ -53,11 +53,11 @@ export default async function DashboardPage() {
   const adminClient = createAdminClient();
   const userEmail = user.email?.toLowerCase().trim() ?? "";
 
-  const ordersFilter = userEmail
-    ? `user_id.eq.${user.id},customer_email.ilike.${userEmail}`
-    : `user_id.eq.${user.id}`;
-
-  const [{ data: activeProducts }, { data: userOrders }] = await Promise.all([
+  const [
+    { data: activeProducts },
+    { data: ordersByUser },
+    { data: ordersByEmail },
+  ] = await Promise.all([
     adminClient
       .from("products")
       .select(
@@ -70,16 +70,37 @@ export default async function DashboardPage() {
       .select(
         "id, product_id, amount_cents, currency, status, paid_at, created_at"
       )
-      .or(ordersFilter)
+      .eq("user_id", user.id)
       .order("created_at", { ascending: false }),
+    userEmail
+      ? adminClient
+          .from("orders")
+          .select(
+            "id, product_id, amount_cents, currency, status, paid_at, created_at"
+          )
+          .ilike("customer_email", userEmail)
+          .order("created_at", { ascending: false })
+      : Promise.resolve({ data: [] }),
   ]);
+
+  const mergedOrdersMap = new Map<
+    string,
+    NonNullable<typeof ordersByUser>[number]
+  >();
+  for (const order of [...(ordersByUser ?? []), ...(ordersByEmail ?? [])]) {
+    mergedOrdersMap.set(order.id, order);
+  }
+  const safeOrders = Array.from(mergedOrdersMap.values()).sort((a, b) => {
+    const dateA = new Date(a.paid_at || a.created_at || 0).getTime();
+    const dateB = new Date(b.paid_at || b.created_at || 0).getTime();
+    return dateB - dateA;
+  });
 
   const products: LibraryProduct[] =
     activeProducts && activeProducts.length > 0
       ? activeProducts
       : FALLBACK_CATALOG;
 
-  const safeOrders = userOrders ?? [];
   const unlockedProductIds = new Set(
     safeOrders
       .filter((order) => ["paid", "completed"].includes(order.status))
@@ -94,7 +115,10 @@ export default async function DashboardPage() {
       <header className="sticky top-0 z-30 border-b border-white/10 bg-surface/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3">
           <div className="flex items-center gap-6">
-            <Link href="/dashboard" className="inline-flex shrink-0 items-center">
+            <Link
+              href="/dashboard"
+              className="inline-flex shrink-0 items-center"
+            >
               <BrandLogo />
             </Link>
 
