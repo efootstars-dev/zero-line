@@ -1,4 +1,4 @@
-import Link from "next/link";
+ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUserWithProfile, isAdminUser } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -16,6 +16,7 @@ type LibraryProduct = {
   currency: string;
   page_count: number | null;
   file_version: string | null;
+  cover_url?: string | null;
 };
 
 const FALLBACK_CATALOG: LibraryProduct[] = [
@@ -29,8 +30,16 @@ const FALLBACK_CATALOG: LibraryProduct[] = [
     currency: "USD",
     page_count: 54,
     file_version: "2026",
+    cover_url: "/trading-foundations-cover.png",
   },
 ];
+
+function resolveCoverSrc(product: LibraryProduct): string {
+  if (product.cover_url && product.cover_url.startsWith("/")) {
+    return product.cover_url;
+  }
+  return "/trading-foundations-cover.png";
+}
 
 export default async function DashboardPage() {
   const { user, profile } = await getCurrentUserWithProfile();
@@ -140,66 +149,85 @@ export default async function DashboardPage() {
           <div className="mt-6 grid gap-6 md:grid-cols-2">
             {products.map((product) => {
               const isUnlocked = unlockedProductIds.has(product.id);
+              const coverSrc = resolveCoverSrc(product);
 
               return (
                 <article
                   key={product.id}
-                  className="flex flex-col justify-between rounded-2xl border border-white/10 bg-surface p-6 shadow-lg transition hover:border-white/20"
+                  className="flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-surface shadow-lg transition hover:border-white/20"
                 >
                   <div>
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="rounded-md bg-white/5 px-2.5 py-1 font-mono text-xs text-gold">
-                        {product.file_version
-                          ? `EDITION ${product.file_version}`
-                          : "DIGITAL EDITION"}
-                      </span>
-                      <span
-                        className={`rounded-full px-3 py-1 font-mono text-xs font-medium ${
-                          isUnlocked
-                            ? "bg-emeraldAccent/15 text-emeraldAccent"
-                            : "bg-amber-500/10 text-amber-300"
-                        }`}
-                      >
-                        {isUnlocked ? "UNLOCKED" : "NOT PURCHASED"}
-                      </span>
+                    <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-white/10 bg-obsidian">
+                      <img
+                        src={coverSrc}
+                        alt={product.title}
+                        className="h-full w-full object-cover object-center transition duration-300 hover:scale-[1.02]"
+                      />
+                      <div className="absolute top-3 left-3">
+                        <span className="rounded-md bg-obsidian/85 px-2.5 py-1 font-mono text-xs text-gold backdrop-blur-sm">
+                          {product.file_version
+                            ? `EDITION ${product.file_version}`
+                            : "DIGITAL EDITION"}
+                        </span>
+                      </div>
+                      <div className="absolute top-3 right-3">
+                        <span
+                          className={`rounded-full px-3 py-1 font-mono text-xs font-medium backdrop-blur-sm ${
+                            isUnlocked
+                              ? "bg-emeraldAccent/20 text-emeraldAccent"
+                              : "bg-obsidian/85 text-amber-300"
+                          }`}
+                        >
+                          {isUnlocked ? "UNLOCKED" : "NOT PURCHASED"}
+                        </span>
+                      </div>
                     </div>
 
-                    <h2 className="mt-4 text-xl font-semibold text-white">
-                      {product.title}
-                    </h2>
-                    {product.subtitle && (
-                      <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                        {product.subtitle}
-                      </p>
-                    )}
+                    <div className="p-6 pb-0">
+                      <h2 className="text-xl font-semibold text-white">
+                        {product.title}
+                      </h2>
+                      {product.subtitle && (
+                        <p className="mt-2 text-sm leading-relaxed text-slate-400">
+                          {product.subtitle}
+                        </p>
+                      )}
 
-                    <div className="mt-4 flex items-center gap-4 font-mono text-xs text-slate-500">
-                      {product.page_count && <span>{product.page_count} pages</span>}
-                      <span>
-                        {isUnlocked
-                          ? "Reader & notes ready"
-                          : formatCurrency(product.price_cents, product.currency)}
-                      </span>
+                      <div className="mt-4 flex items-center gap-4 font-mono text-xs text-slate-500">
+                        {product.page_count && (
+                          <span>{product.page_count} pages</span>
+                        )}
+                        <span>
+                          {isUnlocked
+                            ? "Reader & notes ready"
+                            : formatCurrency(
+                                product.price_cents,
+                                product.currency
+                              )}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="mt-6 border-t border-white/10 pt-5">
-                    {isUnlocked ? (
-                      <Link
-                        href={`/read/${encodeURIComponent(product.id)}`}
-                        className="inline-flex w-full items-center justify-center rounded-lg bg-gold px-4 py-3 text-sm font-semibold text-obsidian transition hover:bg-goldLight"
-                      >
-                        Open Reader
-                      </Link>
-                    ) : (
-                      <a
-                        href={checkoutUrl}
-                        className="inline-flex w-full items-center justify-center rounded-lg border border-gold/50 bg-gold/10 px-4 py-3 text-sm font-semibold text-gold transition hover:bg-gold hover:text-obsidian"
-                      >
-                        Unlock Book —{" "}
-                        {formatCurrency(product.price_cents, product.currency)}
-                      </a>
-                    )}
+                  <div className="p-6 pt-5">
+                    <div className="border-t border-white/10 pt-5">
+                      {isUnlocked ? (
+                        <Link
+                          href={`/read/${encodeURIComponent(product.id)}`}
+                          className="inline-flex w-full items-center justify-center rounded-lg bg-gold px-4 py-3 text-sm font-semibold text-obsidian transition hover:bg-goldLight"
+                        >
+                          Open Reader
+                        </Link>
+                      ) : (
+                        <a
+                          href={checkoutUrl}
+                          className="inline-flex w-full items-center justify-center rounded-lg border border-gold/50 bg-gold/10 px-4 py-3 text-sm font-semibold text-gold transition hover:bg-gold hover:text-obsidian"
+                        >
+                          Unlock Book —{" "}
+                          {formatCurrency(product.price_cents, product.currency)}
+                        </a>
+                      )}
+                    </div>
                   </div>
                 </article>
               );
