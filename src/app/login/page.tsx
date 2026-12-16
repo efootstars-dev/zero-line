@@ -2,19 +2,22 @@
 
 import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 function LoginForm() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get("redirectTo") || "/dashboard";
   const initialError = searchParams.get("error");
 
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(
     initialError
-      ? "Authentication link expired or invalid. Request a new sign-in link below."
+      ? "Authentication link expired or invalid. Sign in with your email and password below."
       : null
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -26,19 +29,38 @@ function LoginForm() {
     setMessage(null);
 
     const supabase = createClient();
-    const origin =
-      process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
-
+    const cleanEmail = email.trim().toLowerCase();
     const safeRedirect = redirectTo.startsWith("/") ? redirectTo : "/dashboard";
-    const emailRedirectTo = `${origin}/auth/callback?next=${encodeURIComponent(
-      safeRedirect
-    )}`;
 
-    const { error } = await supabase.auth.signInWithOtp({
-      email: email.trim().toLowerCase(),
-      options: {
-        emailRedirectTo,
-      },
+    if (mode === "signup") {
+      const { data, error } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password,
+      });
+
+      setLoading(false);
+
+      if (error) {
+        setErrorMsg(error.message);
+        return;
+      }
+
+      if (data.session) {
+        router.push(safeRedirect);
+        router.refresh();
+        return;
+      }
+
+      setMessage(
+        "Account created. If email confirmation is enabled in Supabase, confirm your inbox first or sign in with your password."
+      );
+      setMode("signin");
+      return;
+    }
+
+    const { error } = await supabase.auth.signInWithPassword({
+      email: cleanEmail,
+      password,
     });
 
     setLoading(false);
@@ -48,9 +70,8 @@ function LoginForm() {
       return;
     }
 
-    setMessage(
-      "Check your inbox for your ZERO LINE sign-in link. Open it on this device to continue."
-    );
+    router.push(safeRedirect);
+    router.refresh();
   }
 
   return (
@@ -63,11 +84,46 @@ function LoginForm() {
       </Link>
 
       <h1 className="mt-5 text-2xl font-semibold text-white">
-        Student &amp; Member Sign In
+        {mode === "signup" ? "Create Member Account" : "Student & Member Sign In"}
       </h1>
       <p className="mt-2 text-sm text-slate-400">
-        Enter the email address used for your account or Stripe purchase to receive a one-time sign-in link.
+        {mode === "signup"
+          ? "Create your account to access the member area and in-app chat."
+          : "Sign in with your email and password to access your library and support chat."}
       </p>
+
+      <div className="mt-6 grid grid-cols-2 rounded-lg border border-white/10 bg-obsidian p-1 text-xs font-semibold">
+        <button
+          type="button"
+          onClick={() => {
+            setMode("signin");
+            setErrorMsg(null);
+            setMessage(null);
+          }}
+          className={`rounded-md py-2 transition ${
+            mode === "signin"
+              ? "bg-gold text-obsidian"
+              : "text-slate-400 hover:text-white"
+          }`}
+        >
+          Sign In
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setMode("signup");
+            setErrorMsg(null);
+            setMessage(null);
+          }}
+          className={`rounded-md py-2 transition ${
+            mode === "signup"
+              ? "bg-gold text-obsidian"
+              : "text-slate-400 hover:text-white"
+          }`}
+        >
+          Create Account
+        </button>
+      </div>
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         <div>
@@ -88,12 +144,37 @@ function LoginForm() {
           />
         </div>
 
+        <div>
+          <label
+            htmlFor="password"
+            className="block font-mono text-xs uppercase tracking-wider text-slate-300"
+          >
+            Password
+          </label>
+          <input
+            id="password"
+            type="password"
+            required
+            minLength={6}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="At least 6 characters"
+            className="mt-2 w-full rounded-md border border-white/15 bg-obsidian px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-gold focus:outline-none"
+          />
+        </div>
+
         <button
           type="submit"
           disabled={loading}
           className="w-full rounded-md bg-gold px-4 py-2.5 text-sm font-semibold text-obsidian transition hover:bg-goldLight disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {loading ? "Sending Link..." : "Send Sign-In Link"}
+          {loading
+            ? mode === "signup"
+              ? "Creating Account..."
+              : "Signing In..."
+            : mode === "signup"
+            ? "Create Account"
+            : "Sign In"}
         </button>
       </form>
 
