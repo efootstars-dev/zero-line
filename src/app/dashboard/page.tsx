@@ -89,10 +89,10 @@ export default async function DashboardPage() {
             Member Vault
           </p>
           <h1 className="mt-2 text-3xl font-semibold text-white">
-            Your Course Materials
+            Your Digital Library
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Signed in as {user.email}. Download links expire automatically after 2 minutes for security.
+            Signed in as {user.email}. Purchased books open directly in the platform reader.
           </p>
 
           <div className="mt-6 grid gap-6 md:grid-cols-2">
@@ -137,14 +137,12 @@ export default async function DashboardPage() {
 
                   <div className="mt-6 pt-4 border-t border-white/10">
                     {hasAccess ? (
-                      <a
-                        href={`/api/download?productId=${encodeURIComponent(
-                          product.id
-                        )}`}
+                      <Link
+                        href={`/read/${encodeURIComponent(product.id)}`}
                         className="inline-flex w-full items-center justify-center rounded-md bg-gold px-4 py-2.5 text-sm font-semibold text-obsidian transition hover:bg-goldLight"
                       >
-                        Download Material
-                      </a>
+                        Open Reader
+                      </Link>
                     ) : (
                       <a
                         href={stripePaymentLink}
