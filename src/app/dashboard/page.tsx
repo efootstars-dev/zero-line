@@ -7,6 +7,31 @@ import SupportChat from "@/components/SupportChat";
 
 export const dynamic = "force-dynamic";
 
+type LibraryProduct = {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string | null;
+  price_cents: number;
+  currency: string;
+  page_count: number | null;
+  file_version: string | null;
+};
+
+const FALLBACK_CATALOG: LibraryProduct[] = [
+  {
+    id: "trading-foundations",
+    slug: "trading-foundations",
+    title: "Trading Foundations",
+    subtitle:
+      "Markets, Orders, Charts, Risk, Psychology & Trading Plan — 6 structured modules, exercises, cheat sheets & notes.",
+    price_cents: 2400,
+    currency: "USD",
+    page_count: 54,
+    file_version: "2026",
+  },
+];
+
 export default async function DashboardPage() {
   const { user, profile } = await getCurrentUserWithProfile();
 
@@ -39,6 +64,11 @@ export default async function DashboardPage() {
       .order("created_at", { ascending: false }),
   ]);
 
+  const products: LibraryProduct[] =
+    activeProducts && activeProducts.length > 0
+      ? activeProducts
+      : FALLBACK_CATALOG;
+
   const safeOrders = userOrders ?? [];
   const unlockedProductIds = new Set(
     safeOrders
@@ -46,21 +76,22 @@ export default async function DashboardPage() {
       .map((order) => order.product_id)
   );
 
-  const stripePaymentLink =
-    process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK || "#";
+  const checkoutUrl =
+    process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK || "/#library";
 
   return (
     <div className="min-h-screen bg-obsidian text-slate-100">
-      <header className="border-b border-white/10 bg-surface/80 backdrop-blur">
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-surface/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-4">
             <Link
               href="/"
               className="font-mono text-sm font-semibold tracking-[0.22em] text-gold uppercase"
             >
               ZERO LINE
             </Link>
-            <span className="font-mono text-xs text-slate-400">
+            <span className="hidden h-4 w-px bg-white/15 sm:inline-block" />
+            <span className="truncate font-mono text-xs text-slate-400">
               {profile?.full_name || user.email}
             </span>
           </div>
@@ -69,7 +100,7 @@ export default async function DashboardPage() {
             {admin && (
               <Link
                 href="/admin"
-                className="rounded-md border border-gold/40 bg-gold/10 px-3.5 py-1.5 font-mono text-xs font-medium text-gold transition hover:bg-gold/20"
+                className="rounded-lg border border-gold/40 bg-gold/10 px-3.5 py-2 font-mono text-xs font-medium text-gold transition hover:bg-gold/20"
               >
                 Admin Console
               </Link>
@@ -77,7 +108,7 @@ export default async function DashboardPage() {
             <form action="/auth/signout" method="post">
               <button
                 type="submit"
-                className="rounded-md border border-white/15 bg-surfaceElevated px-3.5 py-1.5 text-xs font-medium text-slate-300 transition hover:text-white"
+                className="rounded-lg border border-white/15 bg-surfaceElevated px-3.5 py-2 text-xs font-medium text-slate-300 transition hover:border-white/30 hover:text-white"
               >
                 Sign Out
               </button>
@@ -86,95 +117,109 @@ export default async function DashboardPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 py-12 space-y-12">
+      <main className="mx-auto max-w-6xl space-y-12 px-6 py-10">
         <section>
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-emeraldAccent">
-            Member Vault
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold text-white">
-            Your Digital Library
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Signed in as {user.email}. Purchased books open directly in the platform reader.
-          </p>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="font-mono text-xs uppercase tracking-[0.2em] text-emeraldAccent">
+                ZERO LINE Bookstore &amp; Reader
+              </p>
+              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">
+                Your Library
+              </h1>
+              <p className="mt-1 text-sm text-slate-400">
+                Purchased titles open directly in the reader; locked titles go
+                straight to checkout.
+              </p>
+            </div>
+            <span className="rounded-full border border-white/10 bg-surface px-3.5 py-1.5 font-mono text-xs text-slate-300">
+              {unlockedProductIds.size} of {products.length} unlocked
+            </span>
+          </div>
 
           <div className="mt-6 grid gap-6 md:grid-cols-2">
-            {(activeProducts ?? []).map((product) => {
-              const hasAccess = unlockedProductIds.has(product.id);
+            {products.map((product) => {
+              const isUnlocked = unlockedProductIds.has(product.id);
 
               return (
-                <div
+                <article
                   key={product.id}
-                  className="flex flex-col justify-between rounded-xl border border-white/10 bg-surface p-6"
+                  className="flex flex-col justify-between rounded-2xl border border-white/10 bg-surface p-6 shadow-lg transition hover:border-white/20"
                 >
                   <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs text-gold">
-                        {product.file_version ? `v${product.file_version}` : "MANUAL"}
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="rounded-md bg-white/5 px-2.5 py-1 font-mono text-xs text-gold">
+                        {product.file_version
+                          ? `EDITION ${product.file_version}`
+                          : "DIGITAL EDITION"}
                       </span>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 font-mono text-xs ${
-                          hasAccess
+                        className={`rounded-full px-3 py-1 font-mono text-xs font-medium ${
+                          isUnlocked
                             ? "bg-emeraldAccent/15 text-emeraldAccent"
-                            : "bg-white/10 text-slate-400"
+                            : "bg-amber-500/10 text-amber-300"
                         }`}
                       >
-                        {hasAccess ? "UNLOCKED" : "LOCKED"}
+                        {isUnlocked ? "UNLOCKED" : "NOT PURCHASED"}
                       </span>
                     </div>
 
-                    <h2 className="mt-3 text-xl font-semibold text-white">
+                    <h2 className="mt-4 text-xl font-semibold text-white">
                       {product.title}
                     </h2>
                     {product.subtitle && (
-                      <p className="mt-1 text-sm text-slate-400">
+                      <p className="mt-2 text-sm leading-relaxed text-slate-400">
                         {product.subtitle}
                       </p>
                     )}
-                    {product.page_count && (
-                      <p className="mt-3 font-mono text-xs text-slate-500">
-                        {product.page_count} pages
-                      </p>
-                    )}
+
+                    <div className="mt-4 flex items-center gap-4 font-mono text-xs text-slate-500">
+                      {product.page_count && <span>{product.page_count} pages</span>}
+                      <span>
+                        {isUnlocked
+                          ? "Reader & notes ready"
+                          : formatCurrency(product.price_cents, product.currency)}
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="mt-6 pt-4 border-t border-white/10">
-                    {hasAccess ? (
+                  <div className="mt-6 border-t border-white/10 pt-5">
+                    {isUnlocked ? (
                       <Link
                         href={`/read/${encodeURIComponent(product.id)}`}
-                        className="inline-flex w-full items-center justify-center rounded-md bg-gold px-4 py-2.5 text-sm font-semibold text-obsidian transition hover:bg-goldLight"
+                        className="inline-flex w-full items-center justify-center rounded-lg bg-gold px-4 py-3 text-sm font-semibold text-obsidian transition hover:bg-goldLight"
                       >
                         Open Reader
                       </Link>
                     ) : (
                       <a
-                        href={stripePaymentLink}
-                        className="inline-flex w-full items-center justify-center rounded-md border border-gold/50 bg-surfaceElevated px-4 py-2.5 text-sm font-medium text-gold transition hover:bg-gold/10"
+                        href={checkoutUrl}
+                        className="inline-flex w-full items-center justify-center rounded-lg border border-gold/50 bg-gold/10 px-4 py-3 text-sm font-semibold text-gold transition hover:bg-gold hover:text-obsidian"
                       >
-                        Unlock —{" "}
+                        Unlock Book —{" "}
                         {formatCurrency(product.price_cents, product.currency)}
                       </a>
                     )}
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>
         </section>
 
-        <section>
+        <section className="rounded-2xl border border-white/10 bg-surface/60 p-6">
           <SupportChat userEmail={user.email ?? ""} />
         </section>
 
         <section>
-          <h2 className="text-xl font-semibold text-white">Order History</h2>
-          <div className="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-surface">
+          <h2 className="text-lg font-semibold text-white">Order History</h2>
+          <div className="mt-4 overflow-x-auto rounded-2xl border border-white/10 bg-surface">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-white/10 font-mono text-xs uppercase text-slate-400">
                 <tr>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3">Amount</th>
-                  <th className="px-4 py-3">Status</th>
+                  <th className="px-5 py-3.5">Date</th>
+                  <th className="px-5 py-3.5">Amount</th>
+                  <th className="px-5 py-3.5">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/10">
@@ -182,21 +227,21 @@ export default async function DashboardPage() {
                   <tr>
                     <td
                       colSpan={3}
-                      className="px-4 py-6 text-center text-slate-400"
+                      className="px-5 py-6 text-center text-slate-400"
                     >
-                      No orders found for {user.email}.
+                      No orders linked to {user.email} yet.
                     </td>
                   </tr>
                 ) : (
                   safeOrders.map((order) => (
                     <tr key={order.id}>
-                      <td className="px-4 py-3 font-mono text-xs text-slate-300">
+                      <td className="px-5 py-3.5 font-mono text-xs text-slate-300">
                         {formatDateTime(order.paid_at || order.created_at)}
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs text-white">
+                      <td className="px-5 py-3.5 font-mono text-xs text-white">
                         {formatCurrency(order.amount_cents, order.currency)}
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs uppercase text-emeraldAccent">
+                      <td className="px-5 py-3.5 font-mono text-xs uppercase text-emeraldAccent">
                         {order.status}
                       </td>
                     </tr>
