@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUserWithProfile, isAdminUser } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDateTime } from "@/lib/format";
+import BrandLogo from "@/components/BrandLogo";
 import SupportChat from "@/components/SupportChat";
 
 export const dynamic = "force-dynamic";
@@ -90,34 +91,45 @@ export default async function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-obsidian text-slate-100">
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-surface/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-          <div className="flex items-center gap-4">
-            <Link
-              href="/"
-              className="font-mono text-sm font-semibold tracking-[0.22em] text-gold uppercase"
-            >
-              ZERO LINE
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-surface/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3">
+          <div className="flex items-center gap-6">
+            <Link href="/dashboard" className="inline-flex shrink-0 items-center">
+              <BrandLogo />
             </Link>
-            <span className="hidden h-4 w-px bg-white/15 sm:inline-block" />
-            <span className="truncate font-mono text-xs text-slate-400">
-              {profile?.full_name || user.email}
-            </span>
+
+            <nav className="hidden items-center gap-1.5 rounded-xl border border-white/10 bg-obsidian/70 p-1 md:flex">
+              <Link
+                href="/dashboard"
+                className="rounded-lg bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white"
+              >
+                Library
+              </Link>
+              <Link
+                href="/"
+                className="rounded-lg px-3.5 py-1.5 text-xs font-medium text-slate-400 transition hover:text-white"
+              >
+                Storefront
+              </Link>
+            </nav>
           </div>
 
           <div className="flex items-center gap-3">
+            <span className="hidden max-w-[200px] truncate font-mono text-xs text-slate-400 sm:inline">
+              {profile?.full_name || user.email}
+            </span>
             {admin && (
               <Link
                 href="/admin"
-                className="rounded-lg border border-gold/40 bg-gold/10 px-3.5 py-2 font-mono text-xs font-medium text-gold transition hover:bg-gold/20"
+                className="rounded-lg border border-gold/40 bg-gold/10 px-3 py-1.5 font-mono text-xs font-medium text-gold transition hover:bg-gold/20"
               >
-                Admin Console
+                Admin
               </Link>
             )}
             <form action="/auth/signout" method="post">
               <button
                 type="submit"
-                className="rounded-lg border border-white/15 bg-surfaceElevated px-3.5 py-2 text-xs font-medium text-slate-300 transition hover:border-white/30 hover:text-white"
+                className="rounded-lg border border-white/15 bg-surfaceElevated px-3.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-white/30 hover:text-white"
               >
                 Sign Out
               </button>
@@ -126,27 +138,40 @@ export default async function DashboardPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-12 px-6 py-10">
-        <section>
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="font-mono text-xs uppercase tracking-[0.2em] text-emeraldAccent">
-                ZERO LINE Bookstore &amp; Reader
-              </p>
-              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">
-                Your Library
-              </h1>
-              <p className="mt-1 text-sm text-slate-400">
-                Purchased titles open directly in the reader; locked titles go
-                straight to checkout.
-              </p>
+      <main className="mx-auto max-w-6xl space-y-10 px-6 py-8">
+        <section className="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-surface p-6 sm:flex-row sm:items-center">
+          <div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-obsidian px-3 py-1 font-mono text-[11px] text-gold">
+              <span>ZERO LINE APP</span>
+              <span className="text-slate-600">•</span>
+              <span className="text-slate-300">BOOKSTORE &amp; READER</span>
             </div>
-            <span className="rounded-full border border-white/10 bg-surface px-3.5 py-1.5 font-mono text-xs text-slate-300">
-              {unlockedProductIds.size} of {products.length} unlocked
-            </span>
+            <h1 className="mt-3 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+              My Bookshelf
+            </h1>
+            <p className="mt-1 text-sm text-slate-400">
+              Unlocked books open straight in the reader. Locked titles go to
+              checkout.
+            </p>
           </div>
 
-          <div className="mt-6 grid gap-6 md:grid-cols-2">
+          <div className="flex items-center gap-3 self-start sm:self-center">
+            <div className="rounded-xl border border-white/10 bg-obsidian px-4 py-3">
+              <div className="font-mono text-[10px] tracking-wider text-slate-400 uppercase">
+                Unlocked Titles
+              </div>
+              <div className="mt-1 font-mono text-base font-semibold text-white">
+                {unlockedProductIds.size}{" "}
+                <span className="text-xs font-normal text-slate-500">
+                  / {products.length}
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <div className="grid gap-6 md:grid-cols-2">
             {products.map((product) => {
               const isUnlocked = unlockedProductIds.has(product.id);
               const coverSrc = resolveCoverSrc(product);
@@ -154,74 +179,82 @@ export default async function DashboardPage() {
               return (
                 <article
                   key={product.id}
-                  className="flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-surface shadow-lg transition hover:border-white/20"
+                  className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-surface shadow-sm transition hover:border-white/25"
                 >
                   <div>
                     <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-white/10 bg-obsidian">
                       <img
                         src={coverSrc}
                         alt={product.title}
-                        className="h-full w-full object-cover object-center transition duration-300 hover:scale-[1.02]"
+                        className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-[1.02]"
                       />
                       <div className="absolute top-3 left-3">
-                        <span className="rounded-md bg-obsidian/85 px-2.5 py-1 font-mono text-xs text-gold backdrop-blur-sm">
+                        <span className="rounded-lg border border-white/15 bg-obsidian/90 px-2.5 py-1 font-mono text-[11px] text-slate-200 backdrop-blur-sm">
                           {product.file_version
-                            ? `EDITION ${product.file_version}`
-                            : "DIGITAL EDITION"}
+                            ? `ED. ${product.file_version}`
+                            : "DIGITAL"}
                         </span>
                       </div>
                       <div className="absolute top-3 right-3">
                         <span
-                          className={`rounded-full px-3 py-1 font-mono text-xs font-medium backdrop-blur-sm ${
+                          className={`rounded-full px-3 py-1 font-mono text-[11px] font-semibold backdrop-blur-sm ${
                             isUnlocked
-                              ? "bg-emeraldAccent/20 text-emeraldAccent"
-                              : "bg-obsidian/85 text-amber-300"
+                              ? "border border-emeraldAccent/30 bg-emeraldAccent/20 text-emeraldAccent"
+                              : "border border-amber-400/30 bg-obsidian/90 text-amber-300"
                           }`}
                         >
-                          {isUnlocked ? "UNLOCKED" : "NOT PURCHASED"}
+                          {isUnlocked ? "UNLOCKED" : "LOCKED"}
                         </span>
                       </div>
                     </div>
 
                     <div className="p-6 pb-0">
-                      <h2 className="text-xl font-semibold text-white">
-                        {product.title}
-                      </h2>
+                      <div className="flex items-start justify-between gap-4">
+                        <h2 className="text-xl font-semibold tracking-tight text-white">
+                          {product.title}
+                        </h2>
+                        {!isUnlocked && (
+                          <span className="shrink-0 rounded-lg border border-gold/30 bg-gold/10 px-2.5 py-1 font-mono text-xs font-semibold text-gold">
+                            {formatCurrency(
+                              product.price_cents,
+                              product.currency
+                            )}
+                          </span>
+                        )}
+                      </div>
+
                       {product.subtitle && (
                         <p className="mt-2 text-sm leading-relaxed text-slate-400">
                           {product.subtitle}
                         </p>
                       )}
 
-                      <div className="mt-4 flex items-center gap-4 font-mono text-xs text-slate-500">
+                      <div className="mt-4 flex items-center gap-4 font-mono text-xs text-slate-400">
                         {product.page_count && (
                           <span>{product.page_count} pages</span>
                         )}
                         <span>
                           {isUnlocked
-                            ? "Reader & notes ready"
-                            : formatCurrency(
-                                product.price_cents,
-                                product.currency
-                              )}
+                            ? "Available in Reader"
+                            : "Purchase required"}
                         </span>
                       </div>
                     </div>
                   </div>
 
                   <div className="p-6 pt-5">
-                    <div className="border-t border-white/10 pt-5">
+                    <div className="border-t border-white/10 pt-4">
                       {isUnlocked ? (
                         <Link
                           href={`/read/${encodeURIComponent(product.id)}`}
-                          className="inline-flex w-full items-center justify-center rounded-lg bg-gold px-4 py-3 text-sm font-semibold text-obsidian transition hover:bg-goldLight"
+                          className="inline-flex w-full items-center justify-center rounded-xl bg-gold px-4 py-3 text-sm font-semibold text-obsidian transition hover:bg-goldLight"
                         >
-                          Open Reader
+                          Read Now
                         </Link>
                       ) : (
                         <a
                           href={checkoutUrl}
-                          className="inline-flex w-full items-center justify-center rounded-lg border border-gold/50 bg-gold/10 px-4 py-3 text-sm font-semibold text-gold transition hover:bg-gold hover:text-obsidian"
+                          className="inline-flex w-full items-center justify-center rounded-xl border border-gold/50 bg-gold/10 px-4 py-3 text-sm font-semibold text-gold transition hover:bg-gold hover:text-obsidian"
                         >
                           Unlock Book —{" "}
                           {formatCurrency(product.price_cents, product.currency)}
@@ -235,19 +268,19 @@ export default async function DashboardPage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-white/10 bg-surface/60 p-6">
+        <section className="rounded-2xl border border-white/10 bg-surface p-6">
           <SupportChat userEmail={user.email ?? ""} />
         </section>
 
-        <section>
-          <h2 className="text-lg font-semibold text-white">Order History</h2>
-          <div className="mt-4 overflow-x-auto rounded-2xl border border-white/10 bg-surface">
+        <section className="rounded-2xl border border-white/10 bg-surface p-6">
+          <h2 className="text-base font-semibold text-white">Order History</h2>
+          <div className="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-obsidian">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-white/10 font-mono text-xs uppercase text-slate-400">
+              <thead className="border-b border-white/10 font-mono text-xs text-slate-400 uppercase">
                 <tr>
-                  <th className="px-5 py-3.5">Date</th>
-                  <th className="px-5 py-3.5">Amount</th>
-                  <th className="px-5 py-3.5">Status</th>
+                  <th className="px-5 py-3">Date</th>
+                  <th className="px-5 py-3">Amount</th>
+                  <th className="px-5 py-3">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/10">
@@ -263,13 +296,13 @@ export default async function DashboardPage() {
                 ) : (
                   safeOrders.map((order) => (
                     <tr key={order.id}>
-                      <td className="px-5 py-3.5 font-mono text-xs text-slate-300">
+                      <td className="px-5 py-3 font-mono text-xs text-slate-300">
                         {formatDateTime(order.paid_at || order.created_at)}
                       </td>
-                      <td className="px-5 py-3.5 font-mono text-xs text-white">
+                      <td className="px-5 py-3 font-mono text-xs text-white">
                         {formatCurrency(order.amount_cents, order.currency)}
                       </td>
-                      <td className="px-5 py-3.5 font-mono text-xs uppercase text-emeraldAccent">
+                      <td className="px-5 py-3 font-mono text-xs text-emeraldAccent uppercase">
                         {order.status}
                       </td>
                     </tr>
