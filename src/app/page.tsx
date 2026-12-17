@@ -20,7 +20,7 @@ const TRADING_FOUNDATIONS_FALLBACK: ProductRow = {
   id: "trading-foundations",
   slug: "trading-foundations",
   title: "Trading Foundations",
-  subtitle: "Markets, Orders, Charts, Risk, Psychology & Trading Plan",
+  subtitle: "Markets, Orders, Charts, Risk, Psychology and Trading Plan",
   description:
     "Beginner self-study guide across six modules with practice questions, explained answers, cheat sheets, glossary, and final assessment.",
   price_cents: 2400,
@@ -74,7 +74,6 @@ export default async function HomePage() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col justify-between">
-      {/* Clean Light Header */}
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <Link href="/" className="flex items-center">
@@ -86,12 +85,14 @@ export default async function HomePage() {
           </Link>
 
           <nav className="flex items-center gap-6 text-sm font-medium">
-            <a
-              href="#library"
-              className="hidden text-slate-600 transition hover:text-slate-950 sm:inline"
-            >
-              Library
-            </a>
+            {!hasOwnedBook && (
+              <a
+                href="#library"
+                className="hidden text-slate-600 transition hover:text-slate-950 sm:inline"
+              >
+                Library
+              </a>
+            )}
             <a
               href="#ask-instructor"
               className="hidden text-slate-600 transition hover:text-slate-950 sm:inline"
@@ -127,9 +128,12 @@ export default async function HomePage() {
       </header>
 
       <main className="mx-auto w-full max-w-6xl px-6 py-16 space-y-20">
-        {/* Hero Section */}
         <section className="grid items-center gap-12 lg:grid-cols-12">
-          <div className="space-y-6 lg:col-span-7">
+          <div
+            className={`space-y-6 ${
+              hasOwnedBook ? "lg:col-span-12" : "lg:col-span-7"
+            }`}
+          >
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-amber-700">
               Financial Market Trading Education
             </p>
@@ -141,7 +145,7 @@ export default async function HomePage() {
             <p className="text-base leading-relaxed text-slate-600 sm:text-lg">
               Beginner self-study education covering how markets work, order
               types, reading charts, risk sizing, trading psychology, and
-              building a plan—with practice questions and tools.
+              building a plan, with practice questions and tools.
             </p>
 
             <div className="flex flex-wrap items-center gap-4 pt-2">
@@ -181,98 +185,76 @@ export default async function HomePage() {
             </div>
           </div>
 
-          {/* Book Showcase Card */}
-          <div id="library" className="lg:col-span-5">
-            <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                <span className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-700">
-                  Standard Edition · 2026
-                </span>
-                <span className="font-mono text-xs text-slate-500">
-                  {book.page_count
-                    ? `${book.page_count} Pages`
-                    : "Instant Digital Access"}
-                </span>
-              </div>
-
-              {book.cover_url ? (
-                <div className="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
-                  <img
-                    src={book.cover_url}
-                    alt={`${book.title} cover`}
-                    className="h-64 w-full object-cover"
-                  />
+          {!hasOwnedBook && (
+            <div id="library" className="lg:col-span-5">
+              <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                  <span className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-700">
+                    Standard Edition · 2026
+                  </span>
+                  <span className="font-mono text-xs text-slate-500">
+                    {book.page_count
+                      ? `${book.page_count} Pages`
+                      : "Instant Digital Access"}
+                  </span>
                 </div>
-              ) : (
-                <div className="mt-5 flex h-52 flex-col justify-between rounded-lg border border-slate-200 bg-slate-50 p-6">
-                  <img
-                    src="/logo.png"
-                    alt="ZERO LINE"
-                    className="h-7 w-fit object-contain"
-                  />
-                  <div>
-                    <h2 className="text-2xl font-bold text-slate-950">
-                      {book.title}
-                    </h2>
-                    {book.subtitle && (
-                      <p className="mt-1.5 text-sm text-slate-600">
-                        {book.subtitle}
-                      </p>
-                    )}
+
+                {book.cover_url ? (
+                  <div className="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                    <img
+                      src={book.cover_url}
+                      alt={`${book.title} cover`}
+                      className="h-64 w-full object-cover"
+                    />
                   </div>
-                </div>
-              )}
-
-              {book.description && (
-                <p className="mt-5 text-sm leading-relaxed text-slate-600">
-                  {book.description}
-                </p>
-              )}
-
-              <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-5">
-                {hasOwnedBook ? (
-                  <>
-                    <div>
-                      <span className="block font-mono text-[11px] uppercase tracking-wider text-emerald-700">
-                        Purchased
-                      </span>
-                      <span className="text-sm font-semibold text-slate-950">
-                        In Your Library
-                      </span>
-                    </div>
-
-                    <Link
-                      href={`/read/${book.id}`}
-                      className="rounded-md bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
-                    >
-                      Open Reader
-                    </Link>
-                  </>
                 ) : (
-                  <>
+                  <div className="mt-5 flex h-52 flex-col justify-between rounded-lg border border-slate-200 bg-slate-50 p-6">
+                    <img
+                      src="/logo.png"
+                      alt="ZERO LINE"
+                      className="h-7 w-fit object-contain"
+                    />
                     <div>
-                      <span className="block font-mono text-[11px] uppercase tracking-wider text-slate-500">
-                        One-Time Purchase
-                      </span>
-                      <span className="text-2xl font-bold text-slate-950">
-                        {formatCurrency(book.price_cents, book.currency)}
-                      </span>
+                      <h2 className="text-2xl font-bold text-slate-950">
+                        {book.title}
+                      </h2>
+                      {book.subtitle && (
+                        <p className="mt-1.5 text-sm text-slate-600">
+                          {book.subtitle}
+                        </p>
+                      )}
                     </div>
-
-                    <a
-                      href={checkoutUrl}
-                      className="rounded-md bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
-                    >
-                      Buy Now
-                    </a>
-                  </>
+                  </div>
                 )}
+
+                {book.description && (
+                  <p className="mt-5 text-sm leading-relaxed text-slate-600">
+                    {book.description}
+                  </p>
+                )}
+
+                <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-5">
+                  <div>
+                    <span className="block font-mono text-[11px] uppercase tracking-wider text-slate-500">
+                      One-Time Purchase
+                    </span>
+                    <span className="text-2xl font-bold text-slate-950">
+                      {formatCurrency(book.price_cents, book.currency)}
+                    </span>
+                  </div>
+
+                  <a
+                    href={checkoutUrl}
+                    className="rounded-md bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+                  >
+                    Buy Now
+                  </a>
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </section>
 
-        {/* How Access & Support Work */}
         <section className="grid gap-6 border-t border-slate-200 pt-14 sm:grid-cols-3">
           <div className="rounded-lg border border-slate-200 bg-white p-6">
             <p className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-700">
@@ -289,10 +271,10 @@ export default async function HomePage() {
 
           <div className="rounded-lg border border-slate-200 bg-white p-6">
             <p className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-700">
-              02. Member Library &amp; Chat
+              02. Member Library and Chat
             </p>
             <h3 className="mt-2 text-base font-semibold text-slate-950">
-              Account Access &amp; In-App Chat
+              Account Access and In-App Chat
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
               Sign in with your account to use the member chat and open
@@ -314,7 +296,6 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Direct Q&A / Contact Section */}
         <section
           id="ask-instructor"
           className="rounded-xl border border-slate-200 bg-white p-8 sm:p-10 shadow-sm"
@@ -322,7 +303,7 @@ export default async function HomePage() {
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
             <div className="space-y-3 lg:col-span-7">
               <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-amber-700">
-                Questions &amp; Member Support
+                Questions and Member Support
               </p>
               <h2 className="text-2xl font-bold text-slate-950 sm:text-3xl">
                 Questions about {book.title} or getting started?
@@ -351,7 +332,6 @@ export default async function HomePage() {
         </section>
       </main>
 
-      {/* Floating Email Question Button for Visitors */}
       <a
         href={`mailto:${supportEmail}?subject=${encodeURIComponent(`ZERO LINE Question`)}`}
         aria-label="Ask a Question by Email"
@@ -362,7 +342,7 @@ export default async function HomePage() {
       </a>
 
       <footer className="border-t border-slate-200 bg-white py-6 text-center font-mono text-xs text-slate-500">
-        ZERO LINE. Educational only—not financial or investment advice.
+        ZERO LINE. Educational only, not financial or investment advice.
         Trading involves risk of loss.
       </footer>
     </div>
