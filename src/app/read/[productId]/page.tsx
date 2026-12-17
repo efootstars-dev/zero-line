@@ -39,12 +39,14 @@ type PointRatio = {
 type PenStroke = {
   id: string;
   page: number;
+  color: string;
   points: PointRatio[];
 };
 
 type HighlightBox = {
   id: string;
   page: number;
+  color: string;
   leftRatio: number;
   topRatio: number;
   widthRatio: number;
@@ -65,6 +67,21 @@ type DraftRect = {
   currentX: number;
   currentY: number;
 };
+
+const PEN_COLORS = [
+  { label: "Amber", value: "#d97706" },
+  { label: "Cyan", value: "#0ea5e9" },
+  { label: "Emerald", value: "#10b981" },
+  { label: "Rose", value: "#f43f5e" },
+  { label: "Dark", value: "#0f172a" },
+];
+
+const HIGHLIGHT_COLORS = [
+  { label: "Yellow", value: "#fcd34d" },
+  { label: "Emerald", value: "#6ee7b7" },
+  { label: "Cyan", value: "#7dd3fc" },
+  { label: "Rose", value: "#fda4af" },
+];
 
 export default function ReadBookPage() {
   const params = useParams<{ productId: string }>();
@@ -91,6 +108,10 @@ export default function ReadBookPage() {
   });
 
   const [toolMode, setToolMode] = useState<ToolMode>("browse");
+  const [penColor, setPenColor] = useState<string>(PEN_COLORS[0].value);
+  const [highlightColor, setHighlightColor] = useState<string>(
+    HIGHLIGHT_COLORS[0].value
+  );
   const [strokes, setStrokes] = useState<PenStroke[]>([]);
   const [highlights, setHighlights] = useState<HighlightBox[]>([]);
   const [notes, setNotes] = useState<StickyNoteItem[]>([]);
@@ -351,6 +372,7 @@ export default function ReadBookPage() {
       setDraftStroke({
         id: `${currentPage}-${Date.now()}`,
         page: currentPage,
+        color: penColor,
         points: [ratio],
       });
     } else if (toolMode === "highlight") {
@@ -424,6 +446,7 @@ export default function ReadBookPage() {
           {
             id: `${currentPage}-${Date.now()}`,
             page: currentPage,
+            color: highlightColor,
             leftRatio: left / pageSize.width,
             topRatio: top / pageSize.height,
             widthRatio: width / pageSize.width,
@@ -471,12 +494,9 @@ export default function ReadBookPage() {
               <span className="hidden h-5 w-px bg-sky-400/20 sm:inline-block" />
 
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                  <p className="font-mono text-[10px] font-semibold tracking-[0.22em] text-sky-400 uppercase">
-                    cTrader Desk · Reader Engine
-                  </p>
-                </div>
+                <p className="font-mono text-[10px] font-semibold tracking-[0.22em] text-sky-400 uppercase">
+                  Reader Workspace
+                </p>
                 <h1 className="truncate text-sm font-semibold tracking-tight text-white sm:text-base">
                   E-Book Reader
                 </h1>
@@ -582,6 +602,29 @@ export default function ReadBookPage() {
                 <span className="hidden md:inline">Pen</span>
               </button>
 
+              {toolMode === "pen" && (
+                <div
+                  className="flex items-center gap-1 rounded-md border border-slate-700/80 bg-[#0b101d] px-1.5 py-1"
+                  aria-label="Pen ink colors"
+                >
+                  {PEN_COLORS.map((c) => (
+                    <button
+                      key={c.value}
+                      type="button"
+                      onClick={() => setPenColor(c.value)}
+                      title={`Pen color: ${c.label}`}
+                      aria-label={`Pen color: ${c.label}`}
+                      className={`h-4 w-4 rounded-full border transition ${
+                        penColor === c.value
+                          ? "scale-110 border-white ring-1 ring-white/80"
+                          : "border-white/25 hover:scale-105"
+                      }`}
+                      style={{ backgroundColor: c.value }}
+                    />
+                  ))}
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={() => setToolMode("highlight")}
@@ -595,6 +638,29 @@ export default function ReadBookPage() {
                 <Highlighter className="h-3.5 w-3.5" />
                 <span className="hidden md:inline">Highlight</span>
               </button>
+
+              {toolMode === "highlight" && (
+                <div
+                  className="flex items-center gap-1 rounded-md border border-slate-700/80 bg-[#0b101d] px-1.5 py-1"
+                  aria-label="Highlight colors"
+                >
+                  {HIGHLIGHT_COLORS.map((c) => (
+                    <button
+                      key={c.value}
+                      type="button"
+                      onClick={() => setHighlightColor(c.value)}
+                      title={`Highlight color: ${c.label}`}
+                      aria-label={`Highlight color: ${c.label}`}
+                      className={`h-4 w-4 rounded-full border transition ${
+                        highlightColor === c.value
+                          ? "scale-110 border-white ring-1 ring-white/80"
+                          : "border-white/25 hover:scale-105"
+                      }`}
+                      style={{ backgroundColor: c.value }}
+                    />
+                  ))}
+                </div>
+              )}
 
               <button
                 type="button"
@@ -744,8 +810,9 @@ export default function ReadBookPage() {
                   {pageHighlights.map((h) => (
                     <div
                       key={h.id}
-                      className="absolute rounded-sm bg-amber-300/40 mix-blend-multiply"
+                      className="absolute rounded-sm opacity-45 mix-blend-multiply"
                       style={{
+                        backgroundColor: h.color,
                         left: `${h.leftRatio * pageSize.width}px`,
                         top: `${h.topRatio * pageSize.height}px`,
                         width: `${h.widthRatio * pageSize.width}px`,
@@ -756,8 +823,10 @@ export default function ReadBookPage() {
 
                   {draftHighlight && (
                     <div
-                      className="absolute rounded-sm border border-amber-500 bg-amber-300/35"
+                      className="absolute rounded-sm border opacity-40"
                       style={{
+                        backgroundColor: highlightColor,
+                        borderColor: highlightColor,
                         left: `${Math.min(
                           draftHighlight.startX,
                           draftHighlight.currentX
@@ -791,7 +860,7 @@ export default function ReadBookPage() {
                             key={stroke.id}
                             d={d}
                             fill="none"
-                            stroke="#d97706"
+                            stroke={stroke.color}
                             strokeWidth={2.5}
                             strokeLinecap="round"
                             strokeLinejoin="round"
@@ -802,7 +871,7 @@ export default function ReadBookPage() {
                         <path
                           d={buildSvgPath(draftStroke.points)}
                           fill="none"
-                          stroke="#f59e0b"
+                          stroke={draftStroke.color}
                           strokeWidth={2.5}
                           strokeLinecap="round"
                           strokeLinejoin="round"
