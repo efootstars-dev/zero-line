@@ -4,6 +4,8 @@ import { getStripeClient } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/server";
 import { sendPurchaseConfirmationEmail } from "@/lib/send-purchase-email";
 
+const DEFAULT_PRODUCT_ID = "prod_trading_foundations_std";
+
 export async function POST(request: NextRequest) {
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!webhookSecret) {
@@ -49,19 +51,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ received: true });
     }
 
-    const { data: profile } = await supabase
+    const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("id")
-      .eq("email", customerEmail)
+      .ilike("email", customerEmail)
       .maybeSingle();
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-    console.log("DEBUG SUPABASE:", {
-      url: supabaseUrl,
-      hasServiceKey: Boolean(serviceRoleKey),
-      keyLength: serviceRoleKey.length,
-    });
+    if (profileError) {
+      console.error("Erro ao buscar profile por e-mail:", profileError);
+    }
 
     const identifierFromSession =
       session.metadata?.product_id ||
@@ -83,7 +81,7 @@ export async function POST(request: NextRequest) {
         .eq("id", identifierFromSession)
         .maybeSingle();
 
-      if (errById) console.error("DEBUG errById:", errById);
+      if (errById) console.error("Erro busca produto por id:", errById);
 
       if (byId) {
         product = byId;
@@ -93,7 +91,8 @@ export async function POST(request: NextRequest) {
           .select("id, name, price_cents, currency")
           .eq("slug", identifierFromSession)
           .maybeSingle();
-        if (errBySlug) console.error("DEBUG errBySlug:", errBySlug);
+
+        if (errBySlug) console.error("Erro busca produto por slug:", errBySlug);
         product = bySlug ?? null;
       }
     }
@@ -105,7 +104,8 @@ export async function POST(request: NextRequest) {
         .eq("is_active", true)
         .limit(1)
         .maybeSingle();
-      if (errActive) console.error("DEBUG errActive:", errActive);
+
+      if (errActive) console.error("Erro busca produto ativo:", errActive);
       product = activeProduct ?? null;
     }
 
@@ -115,19 +115,12 @@ export async function POST(request: NextRequest) {
         .select("id, name, price_cents, currency")
         .limit(1)
         .maybeSingle();
-      if (errAny) console.error("DEBUG errAny:", errAny);
+
+      if (errAny) console.error("Erro busca qualquer produto:", errAny);
       product = anyProduct ?? null;
     }
 
-    const productId = product?.id ?? null;
-
-    if (!productId) {
-      console.error("Nenhum productId encontrado para sessão:", session.id);
-      return NextResponse.json(
-        { error: "No product found to attach to order" },
-        { status: 500 }
-      );
-    }
+    const productId = product?.id ?? identifierFromSession ?? DEFAULT_PRODUCT_ID;
 
     const amountCents =
       typeof session.amount_total === "number"
@@ -151,11 +144,15 @@ export async function POST(request: NextRequest) {
 
     const paidAt = new Date().toISOString();
 
-    const { data: existingOrder } = await supabase
+    const { data: existingOrder, error: existingOrderError } = await supabase
       .from("orders")
       .select("id")
       .eq("stripe_session_id", session.id)
       .maybeSingle();
+
+    if (existingOrderError) {
+      console.error("Erro ao consultar order existente:", existingOrderError);
+    }
 
     if (existingOrder) {
       const { error: updateError } = await supabase
@@ -177,7 +174,7 @@ export async function POST(request: NextRequest) {
       if (updateError) {
         console.error("Erro ao atualizar order no Supabase:", updateError);
         return NextResponse.json(
-          { error: "Failed to update order" },
+          { error: "Failed to update order", details: updateError.message },
           { status: 500 }
         );
       }
@@ -198,7 +195,7 @@ export async function POST(request: NextRequest) {
       if (insertError) {
         console.error("Erro ao inserir order no Supabase:", insertError);
         return NextResponse.json(
-          { error: "Failed to insert order" },
+          { error: "Failed to insert order", details: insertError.message },
           { status: 500 }
         );
       }
@@ -211,7 +208,7 @@ export async function POST(request: NextRequest) {
         session.metadata?.productName ||
         session.metadata?.product_name ||
         product?.name ||
-        "Digital Trading Book",
+        "Trading Foundations Standard Edition",
     });
   }
 
