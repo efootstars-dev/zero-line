@@ -23,7 +23,7 @@ const TRADING_FOUNDATIONS_FALLBACK: ProductRow = {
   subtitle: "Markets, Orders, Charts, Risk, Psychology and Trading Plan",
   description:
     "Beginner self-study guide across six modules with practice questions, explained answers, cheat sheets, glossary, and final assessment.",
-  price_cents: 2400,
+  price_cents: 2499,
   currency: "USD",
   page_count: 54,
   cover_url: "/trading-foundations-cover.png",
