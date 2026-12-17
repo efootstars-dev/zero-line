@@ -125,6 +125,7 @@ export async function POST(request: NextRequest) {
       .insert({
         user_id: userIdToStore ?? user.id,
         customer_email: customerEmail,
+        subject: "Support Request",
         status: "open",
       })
       .select("id")
