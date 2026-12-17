@@ -459,22 +459,25 @@ export default function ReadBookPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-obsidian text-slate-100 flex flex-col">
+    <div className="flex min-h-dvh flex-col bg-[#090d16] text-slate-100 antialiased selection:bg-sky-500/25 selection:text-sky-200">
       {!isFullscreen && (
-        <header className="sticky top-0 z-20 border-b border-white/10 bg-surface/95 px-6 py-3.5 backdrop-blur-md">
+        <header className="sticky top-0 z-20 border-b border-sky-500/15 bg-[#0d1322]/95 px-6 py-3 backdrop-blur-md">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-5">
               <Link href="/dashboard" className="inline-flex shrink-0 items-center">
                 <BrandLogo />
               </Link>
 
-              <span className="hidden h-4 w-px bg-white/15 sm:inline-block" />
+              <span className="hidden h-5 w-px bg-sky-400/20 sm:inline-block" />
 
               <div className="min-w-0">
-                <p className="font-mono text-[11px] tracking-[0.18em] text-gold uppercase">
-                  Reader Workspace
-                </p>
-                <h1 className="truncate text-sm font-semibold text-white sm:text-base">
+                <div className="flex items-center gap-2">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <p className="font-mono text-[10px] font-semibold tracking-[0.22em] text-sky-400 uppercase">
+                    cTrader Desk · Reader Engine
+                  </p>
+                </div>
+                <h1 className="truncate text-sm font-semibold tracking-tight text-white sm:text-base">
                   E-Book Reader
                 </h1>
               </div>
@@ -482,7 +485,7 @@ export default function ReadBookPage() {
 
             <Link
               href="/dashboard"
-              className="shrink-0 rounded-xl border border-white/15 bg-surfaceElevated px-4 py-2 text-xs font-medium text-slate-200 transition hover:border-white/30 hover:text-white"
+              className="shrink-0 rounded-lg border border-sky-400/20 bg-[#131c31] px-3.5 py-2 font-mono text-xs font-medium text-sky-100 transition hover:border-sky-400/50 hover:bg-[#192540] hover:text-white"
             >
               Back to Library
             </Link>
@@ -497,21 +500,21 @@ export default function ReadBookPage() {
       >
         <div
           ref={readerShellRef}
-          className={`flex flex-1 flex-col bg-surface select-none ${
+          className={`flex flex-1 flex-col bg-[#0c1220] select-none ${
             isFullscreen
               ? "fixed inset-0 z-50 h-dvh w-screen rounded-none border-0"
-              : "mx-auto w-full max-w-6xl overflow-hidden rounded-2xl border border-white/10 shadow-lg"
+              : "mx-auto w-full max-w-6xl overflow-hidden rounded-xl border border-sky-500/20 shadow-[0_20px_60px_rgba(0,0,0,0.65)]"
           }`}
           onContextMenu={(e) => e.preventDefault()}
           onDragStart={(e) => e.preventDefault()}
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-surfaceElevated/80 px-4 py-2.5 text-xs text-slate-200">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-500/15 bg-[#10182b] px-4 py-2 text-xs text-slate-200">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => goToPage(currentPage - 1)}
                 disabled={currentPage <= 1 || loading}
-                className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-[#0b101d] px-2.5 py-1.5 text-slate-200 transition hover:border-sky-400/50 hover:bg-[#152038] hover:text-white disabled:opacity-40"
                 aria-label="Previous page"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
@@ -524,7 +527,7 @@ export default function ReadBookPage() {
                   value={pageInput}
                   onChange={(e) => setPageInput(e.target.value)}
                   onBlur={() => setPageInput(String(currentPage))}
-                  className="w-12 rounded-lg border border-white/15 bg-surface px-2 py-1 text-center font-mono text-white focus:border-gold focus:outline-none"
+                  className="w-12 rounded-md border border-slate-700/80 bg-[#080c16] px-2 py-1 text-center font-mono text-sky-300 focus:border-sky-400 focus:outline-none"
                   aria-label="Page number"
                 />
                 <span className="font-mono text-slate-400">
@@ -536,14 +539,14 @@ export default function ReadBookPage() {
                 type="button"
                 onClick={() => goToPage(currentPage + 1)}
                 disabled={numPages === 0 || currentPage >= numPages || loading}
-                className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-[#0b101d] px-2.5 py-1.5 text-slate-200 transition hover:border-sky-400/50 hover:bg-[#152038] hover:text-white disabled:opacity-40"
                 aria-label="Next page"
               >
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
 
               {rendering && (
-                <span className="ml-1 inline-flex items-center gap-1.5 text-gold">
+                <span className="ml-1 inline-flex items-center gap-1.5 font-mono text-sky-400">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   <span className="hidden sm:inline">Rendering...</span>
                 </span>
@@ -554,10 +557,10 @@ export default function ReadBookPage() {
               <button
                 type="button"
                 onClick={() => setToolMode("browse")}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 transition ${
+                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 font-mono transition ${
                   toolMode === "browse"
-                    ? "border-gold bg-gold/20 text-gold"
-                    : "border-white/15 bg-surface text-slate-300 hover:text-white"
+                    ? "border-sky-400/70 bg-sky-500/15 text-sky-300 shadow-[inset_0_0_0_1px_rgba(56,189,248,0.2)]"
+                    : "border-slate-700/80 bg-[#0b101d] text-slate-300 hover:border-sky-400/40 hover:text-white"
                 }`}
                 title="Browse and click links"
               >
@@ -568,10 +571,10 @@ export default function ReadBookPage() {
               <button
                 type="button"
                 onClick={() => setToolMode("pen")}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 transition ${
+                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 font-mono transition ${
                   toolMode === "pen"
-                    ? "border-amber-400 bg-amber-400/20 text-amber-300"
-                    : "border-white/15 bg-surface text-slate-300 hover:text-white"
+                    ? "border-amber-400/70 bg-amber-400/15 text-amber-300"
+                    : "border-slate-700/80 bg-[#0b101d] text-slate-300 hover:border-amber-400/40 hover:text-white"
                 }`}
                 title="Draw freehand on page"
               >
@@ -582,10 +585,10 @@ export default function ReadBookPage() {
               <button
                 type="button"
                 onClick={() => setToolMode("highlight")}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 transition ${
+                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 font-mono transition ${
                   toolMode === "highlight"
-                    ? "border-amber-400 bg-amber-400/20 text-amber-300"
-                    : "border-white/15 bg-surface text-slate-300 hover:text-white"
+                    ? "border-amber-400/70 bg-amber-400/15 text-amber-300"
+                    : "border-slate-700/80 bg-[#0b101d] text-slate-300 hover:border-amber-400/40 hover:text-white"
                 }`}
                 title="Drag to highlight on page"
               >
@@ -596,10 +599,10 @@ export default function ReadBookPage() {
               <button
                 type="button"
                 onClick={() => setToolMode("note")}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 transition ${
+                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 font-mono transition ${
                   toolMode === "note"
-                    ? "border-amber-400 bg-amber-400/20 text-amber-300"
-                    : "border-white/15 bg-surface text-slate-300 hover:text-white"
+                    ? "border-emerald-400/70 bg-emerald-400/15 text-emerald-300"
+                    : "border-slate-700/80 bg-[#0b101d] text-slate-300 hover:border-emerald-400/40 hover:text-white"
                 }`}
                 title="Click page to add a note"
               >
@@ -613,7 +616,7 @@ export default function ReadBookPage() {
                 <button
                   type="button"
                   onClick={clearPageMarkups}
-                  className="inline-flex items-center gap-1 rounded-lg border border-red-400/30 bg-red-500/10 px-2.5 py-1.5 text-red-300 transition hover:bg-red-500/20"
+                  className="inline-flex items-center gap-1 rounded-md border border-rose-400/35 bg-rose-500/10 px-2.5 py-1.5 font-mono text-rose-300 transition hover:bg-rose-500/20"
                   title="Clear markups on this page"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -630,13 +633,13 @@ export default function ReadBookPage() {
                     Math.max(0.6, Number((prev - 0.15).toFixed(2)))
                   )
                 }
-                className="inline-flex items-center rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
+                className="inline-flex items-center rounded-md border border-slate-700/80 bg-[#0b101d] px-2.5 py-1.5 text-slate-200 transition hover:border-sky-400/50 hover:bg-[#152038] hover:text-white"
                 aria-label="Zoom out"
               >
                 <ZoomOut className="h-3.5 w-3.5" />
               </button>
 
-              <span className="min-w-[3.4rem] text-center font-mono text-white">
+              <span className="min-w-[3.4rem] text-center font-mono text-sky-200">
                 {Math.round(scale * 100)}%
               </span>
 
@@ -647,7 +650,7 @@ export default function ReadBookPage() {
                     Math.min(2.4, Number((prev + 0.15).toFixed(2)))
                   )
                 }
-                className="inline-flex items-center rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
+                className="inline-flex items-center rounded-md border border-slate-700/80 bg-[#0b101d] px-2.5 py-1.5 text-slate-200 transition hover:border-sky-400/50 hover:bg-[#152038] hover:text-white"
                 aria-label="Zoom in"
               >
                 <ZoomIn className="h-3.5 w-3.5" />
@@ -664,7 +667,7 @@ export default function ReadBookPage() {
                     setScale(1.15);
                   }
                 }}
-                className="inline-flex items-center rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
+                className="inline-flex items-center rounded-md border border-slate-700/80 bg-[#0b101d] px-2.5 py-1.5 text-slate-200 transition hover:border-sky-400/50 hover:bg-[#152038] hover:text-white"
                 aria-label="Fit page to screen"
                 title="Fit to screen"
               >
@@ -674,7 +677,7 @@ export default function ReadBookPage() {
               <button
                 type="button"
                 onClick={toggleFullscreen}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-gold/40 bg-gold/10 px-3 py-1.5 font-medium text-gold transition hover:bg-gold/20"
+                className="inline-flex items-center gap-1.5 rounded-md border border-sky-400/40 bg-sky-500/10 px-3 py-1.5 font-mono text-xs font-medium text-sky-300 transition hover:border-sky-400/70 hover:bg-sky-500/20 hover:text-white"
               >
                 {isFullscreen ? (
                   <>
@@ -693,21 +696,23 @@ export default function ReadBookPage() {
 
           {loading && (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-sm text-slate-300">
-              <Loader2 className="h-6 w-6 animate-spin text-gold" />
-              <p>Loading book...</p>
+              <Loader2 className="h-6 w-6 animate-spin text-sky-400" />
+              <p className="font-mono text-xs tracking-wide text-slate-300">
+                Loading book...
+              </p>
             </div>
           )}
 
           {error && !loading && (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-10 text-center text-sm text-red-300">
-              <AlertCircle className="h-6 w-6 text-red-400" />
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-10 text-center text-sm text-rose-300">
+              <AlertCircle className="h-6 w-6 text-rose-400" />
               <p>{error}</p>
             </div>
           )}
 
           <div
             ref={viewerAreaRef}
-            className={`flex flex-1 items-center justify-center overflow-auto bg-obsidian/90 ${
+            className={`flex flex-1 items-center justify-center overflow-auto bg-[#070b14] ${
               isFullscreen ? "h-full w-full p-2" : "p-4 sm:p-6"
             } ${loading || error ? "hidden" : ""}`}
           >
@@ -716,7 +721,7 @@ export default function ReadBookPage() {
               onPointerDown={handleOverlayPointerDown}
               onPointerMove={handleOverlayPointerMove}
               onPointerUp={handleOverlayPointerUp}
-              className={`relative shrink-0 overflow-hidden rounded-xl border border-white/10 bg-white shadow-2xl ${
+              className={`relative shrink-0 overflow-hidden rounded-lg border border-sky-500/20 bg-white shadow-[0_18px_50px_rgba(0,0,0,0.75)] ${
                 toolMode === "pen" || toolMode === "highlight"
                   ? "cursor-crosshair touch-none"
                   : toolMode === "note"
@@ -817,7 +822,7 @@ export default function ReadBookPage() {
                             ? `Go to page ${link.targetPage}`
                             : link.url || "Go to PDF destination"
                         }
-                        className="pointer-events-auto absolute cursor-pointer rounded transition hover:bg-amber-400/20 hover:ring-1 hover:ring-amber-400/60"
+                        className="pointer-events-auto absolute cursor-pointer rounded transition hover:bg-sky-400/20 hover:ring-1 hover:ring-sky-400/70"
                         style={{
                           left: `${link.left}px`,
                           top: `${link.top}px`,
@@ -846,14 +851,14 @@ export default function ReadBookPage() {
                               prev === note.id ? null : note.id
                             )
                           }
-                          className="flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-amber-600 bg-amber-300 text-slate-950 shadow-md transition hover:scale-110"
+                          className="flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-emerald-700 bg-emerald-300 text-slate-950 shadow-md transition hover:scale-110"
                           title={note.text || "Note"}
                         >
                           <StickyNote className="h-3.5 w-3.5" />
                         </button>
 
                         {isOpen && (
-                          <div className="mt-1 w-56 rounded-xl border border-amber-400/60 bg-slate-950/95 p-2.5 text-xs text-slate-100 shadow-2xl">
+                          <div className="mt-1 w-56 rounded-lg border border-sky-400/35 bg-[#0b1120]/95 p-2.5 text-xs text-slate-100 shadow-2xl">
                             <textarea
                               rows={3}
                               value={note.text}
@@ -868,7 +873,7 @@ export default function ReadBookPage() {
                                 );
                               }}
                               placeholder="Write a note..."
-                              className="w-full resize-none rounded-lg border border-white/15 bg-slate-900 p-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+                              className="w-full resize-none rounded-md border border-slate-700/80 bg-[#070b14] p-2 text-xs text-white focus:border-sky-400 focus:outline-none"
                             />
                             <div className="mt-2 flex items-center justify-between">
                               <button
@@ -879,14 +884,14 @@ export default function ReadBookPage() {
                                   );
                                   setActiveNoteId(null);
                                 }}
-                                className="text-[11px] text-red-400 hover:underline"
+                                className="font-mono text-[11px] text-rose-400 hover:underline"
                               >
                                 Delete
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setActiveNoteId(null)}
-                                className="rounded-md bg-amber-400 px-2.5 py-1 text-[11px] font-semibold text-slate-950"
+                                className="rounded-md bg-sky-400 px-2.5 py-1 font-mono text-[11px] font-semibold text-slate-950"
                               >
                                 Done
                               </button>
