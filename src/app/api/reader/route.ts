@@ -3,7 +3,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const productId = searchParams.get("productId");
+  const productId = searchParams.get("productId")?.trim();
 
   if (!productId) {
     return NextResponse.json(
@@ -25,11 +25,19 @@ export async function GET(request: NextRequest) {
   const adminClient = createAdminClient();
   const userEmail = user.email?.toLowerCase().trim() ?? "";
 
-  const { data: orders } = await adminClient
+  const { data: orders, error: ordersError } = await adminClient
     .from("orders")
-    .select("id, user_id, customer_email, status")
+    .select("id, user_id, customer_email, product_id, status")
     .eq("product_id", productId)
     .in("status", ["paid", "completed"]);
+
+  if (ordersError) {
+    console.error("Reader erro ao consultar orders:", ordersError);
+    return NextResponse.json(
+      { error: "Failed to verify purchase" },
+      { status: 500 }
+    );
+  }
 
   const authorizedOrder = orders?.find(
     (order) =>
@@ -38,6 +46,12 @@ export async function GET(request: NextRequest) {
   );
 
   if (!authorizedOrder) {
+    console.warn("Reader acesso negado (403):", {
+      userId: user.id,
+      userEmail,
+      productId,
+      matchedOrdersCount: orders?.length ?? 0,
+    });
     return NextResponse.json(
       { error: "No active purchase found for this product" },
       { status: 403 }
@@ -45,27 +59,43 @@ export async function GET(request: NextRequest) {
   }
 
   if (!authorizedOrder.user_id) {
-    await adminClient
+    const { error: linkError } = await adminClient
       .from("orders")
       .update({ user_id: user.id, updated_at: new Date().toISOString() })
       .eq("id", authorizedOrder.id);
+
+    if (linkError) {
+      console.error("Reader erro ao vincular user_id na order:", linkError);
+    }
   }
 
   const { data: product, error: productError } = await adminClient
     .from("products")
     .select("id, storage_path, is_active")
     .eq("id", productId)
-    .single();
+    .maybeSingle();
 
-  if (productError || !product || !product.is_active || !product.storage_path) {
+  if (productError || !product || !product.storage_path) {
+    console.error("Reader produto ou storage_path ausente:", {
+      productId,
+      productError,
+      product,
+    });
     return NextResponse.json({ error: "Product not found" }, { status: 404 });
   }
 
+  const cleanStoragePath = product.storage_path.replace(/^\/+/, "");
+
   const { data: fileData, error: fileError } = await adminClient.storage
     .from("course-materials")
-    .download(product.storage_path);
+    .download(cleanStoragePath);
 
   if (fileError || !fileData) {
+    console.error("Reader erro ao baixar arquivo do Storage:", {
+      bucket: "course-materials",
+      path: cleanStoragePath,
+      fileError,
+    });
     return NextResponse.json(
       { error: "Failed to load book file" },
       { status: 500 }
