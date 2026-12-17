@@ -13,6 +13,10 @@ import {
   Minimize2,
   Loader2,
   AlertCircle,
+  Highlighter,
+  StickyNote,
+  MousePointer,
+  Trash2,
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
 
@@ -52,6 +56,36 @@ type ReaderPdfJs = {
   GlobalWorkerOptions: { workerSrc: string };
   getDocument: (params: { data: ArrayBuffer }) => { promise: Promise<ReaderDocument> };
 };
+
+type OverlayLink = {
+  key: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  url?: string;
+  targetPage?: number;
+  rawDest?: PdfDestItem[] | string | null;
+};
+
+type UserHighlight = {
+  id: string;
+  page: number;
+  leftRatio: number;
+  topRatio: number;
+  widthRatio: number;
+  heightRatio: number;
+};
+
+type UserNote = {
+  id: string;
+  page: number;
+  leftRatio: number;
+  topRatio: number;
+  text: string;
+};
+
+type ToolMode = "browse" | "highlight" | "note";
 
 const PDFJS_VERSION = "4.10.38";
 const PDFJS_SCRIPT_URL = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VERSION}/pdf.min.mjs`;
@@ -115,29 +149,19 @@ function loadPdfJsScript(): Promise<ReaderPdfJs> {
   });
 }
 
-type OverlayLink = {
-  key: string;
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  url?: string;
-  targetPage?: number;
-  rawDest?: PdfDestItem[] | string | null;
-};
-
 export default function ReadBookPage() {
   const params = useParams<{ productId: string }>();
   const productId = params?.productId ?? "";
 
-  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const readerShellRef = useRef<HTMLDivElement | null>(null);
+  const pageBoxRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const [pdfDoc, setPdfDoc] = useState<ReaderDocument | null>(null);
   const [numPages, setNumPages] = useState<number>(0);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageInput, setPageInput] = useState<string>("1");
-  const [scale, setScale] = useState<number>(1.15);
+  const [scale, setScale] = useState<number>(1.2);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [rendering, setRendering] = useState<boolean>(false);
@@ -148,12 +172,24 @@ export default function ReadBookPage() {
     height: 0,
   });
 
+  const [toolMode, setToolMode] = useState<ToolMode>("browse");
+  const [highlights, setHighlights] = useState<UserHighlight[]>([]);
+  const [notes, setNotes] = useState<UserNote[]>([]);
+  const [draftHighlight, setDraftHighlight] = useState<{
+    startX: number;
+    startY: number;
+    currentX: number;
+    currentY: number;
+  } | null>(null);
+  const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
+
   const goToPage = useCallback(
     (target: number) => {
       if (numPages <= 0) return;
       const clamped = Math.max(1, Math.min(numPages, target));
       setCurrentPage(clamped);
       setPageInput(String(clamped));
+      setActiveNoteId(null);
     },
     [numPages]
   );
@@ -191,6 +227,7 @@ export default function ReadBookPage() {
     e: React.MouseEvent<HTMLAnchorElement>,
     link: OverlayLink
   ) {
+    if (toolMode !== "browse") return;
     e.preventDefault();
     e.stopPropagation();
 
@@ -324,7 +361,6 @@ export default function ReadBookPage() {
         canvas.height = Math.floor(viewport.height * dpr);
         canvas.style.width = `${cssWidth}px`;
         canvas.style.height = `${cssHeight}px`;
-        canvas.style.maxWidth = "100%";
         canvas.style.display = "block";
         canvas.draggable = false;
 
@@ -412,7 +448,7 @@ export default function ReadBookPage() {
   }
 
   async function toggleFullscreen() {
-    const el = wrapperRef.current;
+    const el = readerShellRef.current;
     if (!el) return;
 
     try {
@@ -428,211 +464,74 @@ export default function ReadBookPage() {
     }
   }
 
-  return (
-    <div className="min-h-screen bg-obsidian text-slate-100 flex flex-col">
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-surface/95 px-6 py-3.5 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-5">
-            <Link href="/dashboard" className="inline-flex shrink-0 items-center">
-              <BrandLogo />
-            </Link>
+  function getRelativePoint(e: React.MouseEvent<HTMLDivElement>) {
+    const box = pageBoxRef.current;
+    if (!box) return { x: 0, y: 0 };
+    const rect = box.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.min(rect.width, e.clientX - rect.left)),
+      y: Math.max(0, Math.min(rect.height, e.clientY - rect.top)),
+    };
+  }
 
-            <span className="hidden h-4 w-px bg-white/15 sm:inline-block" />
+  function handleOverlayMouseDown(e: React.MouseEvent<HTMLDivElement>) {
+    if (toolMode === "browse") return;
+    const pt = getRelativePoint(e);
 
-            <div className="min-w-0">
-              <p className="font-mono text-[11px] tracking-[0.18em] text-gold uppercase">
-                Reader Workspace
-              </p>
-              <h1 className="truncate text-sm font-semibold text-white sm:text-base">
-                E-Book Reader
-              </h1>
-            </div>
-          </div>
+    if (toolMode === "highlight") {
+      e.preventDefault();
+      setDraftHighlight({
+        startX: pt.x,
+        startY: pt.y,
+        currentX: pt.x,
+        currentY: pt.y,
+      });
+    } else if (toolMode === "note" && pageSize.width > 0 && pageSize.height > 0) {
+      e.preventDefault();
+      const id = `${currentPage}-${Date.now()}`;
+      const newNote: UserNote = {
+        id,
+        page: currentPage,
+        leftRatio: pt.x / pageSize.width,
+        topRatio: pt.y / pageSize.height,
+        text: "",
+      };
+      setNotes((prev) => [...prev, newNote]);
+      setActiveNoteId(id);
+    }
+  }
 
-          <Link
-            href="/dashboard"
-            className="shrink-0 rounded-xl border border-white/15 bg-surfaceElevated px-4 py-2 text-xs font-medium text-slate-200 transition hover:border-white/30 hover:text-white"
-          >
-            Back to Library
-          </Link>
-        </div>
-      </header>
+  function handleOverlayMouseMove(e: React.MouseEvent<HTMLDivElement>) {
+    if (!draftHighlight || toolMode !== "highlight") return;
+    const pt = getRelativePoint(e);
+    setDraftHighlight((prev) =>
+      prev ? { ...prev, currentX: pt.x, currentY: pt.y } : null
+    );
+  }
 
-      <main className="flex flex-1 flex-col px-4 py-5 sm:px-6">
-        <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col overflow-hidden rounded-2xl border border-white/10 bg-surface shadow-lg">
-          <div
-            ref={wrapperRef}
-            className={`flex flex-1 flex-col select-none ${
-              isFullscreen ? "fixed inset-0 z-50 bg-obsidian" : ""
-            }`}
-            onContextMenu={(e) => e.preventDefault()}
-            onDragStart={(e) => e.preventDefault()}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-surfaceElevated/80 px-4 py-2.5 text-xs text-slate-200">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => goToPage(currentPage - 1)}
-                  disabled={currentPage <= 1 || loading}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white disabled:opacity-40"
-                  aria-label="Previous page"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                </button>
+  function handleOverlayMouseUp() {
+    if (!draftHighlight || toolMode !== "highlight") return;
+    const left = Math.min(draftHighlight.startX, draftHighlight.currentX);
+    const top = Math.min(draftHighlight.startY, draftHighlight.currentY);
+    const width = Math.abs(draftHighlight.currentX - draftHighlight.startX);
+    const height = Math.abs(draftHighlight.currentY - draftHighlight.startY);
 
-                <form onSubmit={handlePageSubmit} className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={pageInput}
-                    onChange={(e) => setPageInput(e.target.value)}
-                    onBlur={() => setPageInput(String(currentPage))}
-                    className="w-12 rounded-lg border border-white/15 bg-surface px-2 py-1 text-center font-mono text-white focus:border-gold focus:outline-none"
-                    aria-label="Page number"
-                  />
-                  <span className="font-mono text-slate-400">
-                    / {numPages > 0 ? numPages : "-"}
-                  </span>
-                </form>
+    setDraftHighlight(null);
 
-                <button
-                  type="button"
-                  onClick={() => goToPage(currentPage + 1)}
-                  disabled={numPages === 0 || currentPage >= numPages || loading}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white disabled:opacity-40"
-                  aria-label="Next page"
-                >
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
+    if (width >= 8 && height >= 6 && pageSize.width > 0 && pageSize.height > 0) {
+      setHighlights((prev) => [
+        ...prev,
+        {
+          id: `${currentPage}-${Date.now()}`,
+          page: currentPage,
+          leftRatio: left / pageSize.width,
+          topRatio: top / pageSize.height,
+          widthRatio: width / pageSize.width,
+          heightRatio: height / pageSize.height,
+        },
+      ]);
+    }
+  }
 
-                {rendering && (
-                  <span className="ml-1 inline-flex items-center gap-1.5 text-gold">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span className="hidden sm:inline">Rendering...</span>
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setScale((prev) => Math.max(0.75, Number((prev - 0.15).toFixed(2))))
-                  }
-                  className="inline-flex items-center rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
-                  aria-label="Zoom out"
-                >
-                  <ZoomOut className="h-3.5 w-3.5" />
-                </button>
-
-                <span className="min-w-[3.4rem] text-center font-mono text-white">
-                  {Math.round(scale * 100)}%
-                </span>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setScale((prev) => Math.min(2.2, Number((prev + 0.15).toFixed(2))))
-                  }
-                  className="inline-flex items-center rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
-                  aria-label="Zoom in"
-                >
-                  <ZoomIn className="h-3.5 w-3.5" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setScale(1.15)}
-                  className="inline-flex items-center rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
-                  aria-label="Reset zoom"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={toggleFullscreen}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-gold/40 bg-gold/10 px-3 py-1.5 font-medium text-gold transition hover:bg-gold/20"
-                >
-                  {isFullscreen ? (
-                    <>
-                      <Minimize2 className="h-3.5 w-3.5" />
-                      <span>Exit Fullscreen</span>
-                    </>
-                  ) : (
-                    <>
-                      <Maximize2 className="h-3.5 w-3.5" />
-                      <span>Fullscreen</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {loading && (
-              <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-sm text-slate-300">
-                <Loader2 className="h-6 w-6 animate-spin text-gold" />
-                <p>Loading book...</p>
-              </div>
-            )}
-
-            {error && !loading && (
-              <div className="flex flex-1 flex-col items-center justify-center gap-2 p-10 text-center text-sm text-red-300">
-                <AlertCircle className="h-6 w-6 text-red-400" />
-                <p>{error}</p>
-              </div>
-            )}
-
-            <div
-              className={`flex flex-1 items-start justify-center overflow-auto bg-obsidian/85 p-4 sm:p-6 ${
-                loading || error ? "hidden" : ""
-              }`}
-            >
-              <div
-                className="relative w-fit max-w-full overflow-hidden rounded-xl border border-white/10 bg-white shadow-2xl"
-                style={
-                  pageSize.width > 0 && pageSize.height > 0
-                    ? { width: pageSize.width, height: pageSize.height }
-                    : undefined
-                }
-              >
-                <canvas ref={canvasRef} />
-
-                {overlayLinks.length > 0 && (
-                  <div
-                    className="pointer-events-none absolute inset-0"
-                    style={
-                      pageSize.width > 0 && pageSize.height > 0
-                        ? { width: pageSize.width, height: pageSize.height }
-                        : undefined
-                    }
-                  >
-                    {overlayLinks.map((link) => (
-                      <a
-                        key={link.key}
-                        href={link.url || "#"}
-                        onClick={(e) => handleLinkClick(e, link)}
-                        title={
-                          link.targetPage
-                            ? `Ir para a página ${link.targetPage}`
-                            : link.url || "Ir para destino no PDF"
-                        }
-                        className="pointer-events-auto absolute cursor-pointer rounded transition hover:bg-amber-400/20 hover:ring-1 hover:ring-amber-400/60"
-                        style={{
-                          left: `${link.left}px`,
-                          top: `${link.top}px`,
-                          width: `${link.width}px`,
-                          height: `${link.height}px`,
-                        }}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </main>
-    </div>
-  );
-}
+  function clearPageMarkups() {
+    setHighlights((prev) => prev.filter((h
