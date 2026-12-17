@@ -19,7 +19,9 @@ export async function GET() {
   if (admin) {
     const { data, error } = await adminClient
       .from("support_messages")
-      .select("id, user_id, customer_email, sender_role, message, created_at")
+      .select(
+        "id, conversation_id, user_id, customer_email, sender_role, message, created_at"
+      )
       .order("created_at", { ascending: true });
 
     if (error) {
@@ -33,7 +35,9 @@ export async function GET() {
 
   const { data, error } = await adminClient
     .from("support_messages")
-    .select("id, user_id, customer_email, sender_role, message, created_at")
+    .select(
+      "id, conversation_id, user_id, customer_email, sender_role, message, created_at"
+    )
     .order("created_at", { ascending: true });
 
   if (error) {
@@ -83,17 +87,71 @@ export async function POST(request: NextRequest) {
   const customerEmail =
     senderRole === "admin" && targetEmail ? targetEmail : currentUserEmail;
   const userIdToStore =
-    senderRole === "admin" && targetUserId ? targetUserId : user.id;
+    senderRole === "admin" && targetUserId
+      ? targetUserId
+      : senderRole === "student"
+        ? user.id
+        : null;
+
+  let conversationId: string | null = null;
+
+  if (userIdToStore) {
+    const { data: existingByUser } = await adminClient
+      .from("support_conversations")
+      .select("id")
+      .eq("user_id", userIdToStore)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    conversationId = existingByUser?.id ?? null;
+  }
+
+  if (!conversationId && customerEmail && customerEmail !== "unknown") {
+    const { data: existingByEmail } = await adminClient
+      .from("support_conversations")
+      .select("id")
+      .ilike("customer_email", customerEmail)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    conversationId = existingByEmail?.id ?? null;
+  }
+
+  if (!conversationId) {
+    const { data: createdConv, error: convError } = await adminClient
+      .from("support_conversations")
+      .insert({
+        user_id: userIdToStore ?? user.id,
+        customer_email: customerEmail,
+        status: "open",
+      })
+      .select("id")
+      .single();
+
+    if (convError || !createdConv) {
+      return NextResponse.json(
+        { error: convError?.message || "Failed to create support conversation" },
+        { status: 500 }
+      );
+    }
+
+    conversationId = createdConv.id;
+  }
 
   const { data, error } = await adminClient
     .from("support_messages")
     .insert({
+      conversation_id: conversationId,
       user_id: userIdToStore,
       customer_email: customerEmail,
       sender_role: senderRole,
       message: rawMessage,
     })
-    .select("id, user_id, customer_email, sender_role, message, created_at")
+    .select(
+      "id, conversation_id, user_id, customer_email, sender_role, message, created_at"
+    )
     .single();
 
   if (error) {
