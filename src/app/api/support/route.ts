@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
   const rawMessage = typeof body?.message === "string" ? body.message.trim() : "";
   const targetEmail =
     typeof body?.customerEmail === "string"
-      ? body.customer_email?.toLowerCase().trim() ?? body.customerEmail.toLowerCase().trim()
+      ? body.customerEmail.toLowerCase().trim()
       : "";
   const targetUserId = typeof body?.userId === "string" ? body.userId : null;
 
