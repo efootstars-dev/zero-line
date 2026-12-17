@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -16,17 +16,36 @@ import {
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
 
+type PdfDestItem = number | { num: number; gen?: number } | string | null;
+
+type PdfAnnotation = {
+  subtype?: string;
+  rect?: number[];
+  url?: string;
+  dest?: PdfDestItem[] | string | null;
+  unsafeUrl?: string;
+};
+
+type PdfJsViewport = {
+  width: number;
+  height: number;
+  convertToViewportRectangle: (rect: number[]) => number[];
+};
+
 type PdfJsPage = {
-  getViewport: (params: { scale: number }) => { width: number; height: number };
+  getViewport: (params: { scale: number }) => PdfJsViewport;
   render: (params: {
     canvasContext: CanvasRenderingContext2D;
-    viewport: { width: number; height: number };
+    viewport: PdfJsViewport;
   }) => { promise: Promise<void> };
+  getAnnotations: (params?: { intent?: string }) => Promise<PdfAnnotation[]>;
 };
 
 type PdfJsDocument = {
   numPages: number;
   getPage: (pageNumber: number) => Promise<PdfJsPage>;
+  getDestination: (dest: string) => Promise<PdfDestItem[] | null>;
+  getPageIndex: (ref: { num: number; gen?: number }) => Promise<number>;
 };
 
 type PdfJsGlobal = {
@@ -91,6 +110,17 @@ function loadPdfJsScript(): Promise<PdfJsGlobal> {
   });
 }
 
+type OverlayLink = {
+  key: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  url?: string;
+  targetPage?: number;
+  rawDest?: PdfDestItem[] | string | null;
+};
+
 export default function ReadBookPage() {
   const params = useParams<{ productId: string }>();
   const productId = params?.productId ?? "";
@@ -107,6 +137,74 @@ export default function ReadBookPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [rendering, setRendering] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [overlayLinks, setOverlayLinks] = useState<OverlayLink[]>([]);
+  const [pageSize, setPageSize] = useState<{ width: number; height: number }>({
+    width: 0,
+    height: 0,
+  });
+
+  const goToPage = useCallback(
+    (target: number) => {
+      if (numPages <= 0) return;
+      const clamped = Math.max(1, Math.min(numPages, target));
+      setCurrentPage(clamped);
+      setPageInput(String(clamped));
+    },
+    [numPages]
+  );
+
+  async function resolveDestinationPage(
+    doc: PdfJsDocument,
+    dest: PdfDestItem[] | string | null | undefined
+  ): Promise<number | null> {
+    if (!dest) return null;
+
+    let explicitDest: PdfDestItem[] | null = null;
+    if (typeof dest === "string") {
+      explicitDest = await doc.getDestination(dest);
+    } else if (Array.isArray(dest)) {
+      explicitDest = dest;
+    }
+
+    if (!explicitDest || explicitDest.length === 0) return null;
+
+    const pageRef = explicitDest[0];
+    if (typeof pageRef === "number") {
+      return pageRef + 1;
+    }
+    if (pageRef && typeof pageRef === "object" && "num" in pageRef) {
+      const pageIndex = await doc.getPageIndex(pageRef);
+      return pageIndex + 1;
+    }
+
+    return null;
+  }
+
+  async function handleLinkClick(
+    e: React.MouseEvent<HTMLAnchorElement>,
+    link: OverlayLink
+  ) {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (link.targetPage) {
+      goToPage(link.targetPage);
+      return;
+    }
+
+    if (link.rawDest && pdfDoc) {
+      const resolved = await resolveDestinationPage(pdfDoc, link.rawDest);
+      if (resolved) {
+        goToPage(resolved);
+        return;
+      }
+    }
+
+    const href = link.url;
+    if (href && /^https?:\/\//i.test(href)) {
+      window.open(href, "_blank", "noopener,noreferrer");
+    }
+  }
 
   useEffect(() => {
     function handleFullscreenChange() {
@@ -117,6 +215,29 @@ export default function ReadBookPage() {
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
     };
   }, []);
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      const isInput =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable);
+      if (isInput || loading || !pdfDoc) return;
+
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        goToPage(currentPage + 1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        goToPage(currentPage - 1);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [currentPage, goToPage, loading, pdfDoc]);
 
   useEffect(() => {
     if (!productId) return;
@@ -188,10 +309,13 @@ export default function ReadBookPage() {
         const context = canvas.getContext("2d");
         if (!context) return;
 
+        const cssWidth = Math.floor(viewport.width);
+        const cssHeight = Math.floor(viewport.height);
+
         canvas.width = Math.floor(viewport.width * dpr);
         canvas.height = Math.floor(viewport.height * dpr);
-        canvas.style.width = `${Math.floor(viewport.width)}px`;
-        canvas.style.height = `${Math.floor(viewport.height)}px`;
+        canvas.style.width = `${cssWidth}px`;
+        canvas.style.height = `${cssHeight}px`;
         canvas.style.maxWidth = "100%";
         canvas.style.display = "block";
         canvas.draggable = false;
@@ -200,6 +324,54 @@ export default function ReadBookPage() {
         context.clearRect(0, 0, viewport.width, viewport.height);
 
         await page.render({ canvasContext: context, viewport }).promise;
+        if (cancelled) return;
+
+        setPageSize({ width: cssWidth, height: cssHeight });
+
+        const annotations = await page.getAnnotations({ intent: "display" });
+        if (cancelled) return;
+
+        const links: OverlayLink[] = [];
+        for (let i = 0; i < annotations.length; i++) {
+          const ann = annotations[i];
+          if (ann.subtype !== "Link" || !ann.rect || ann.rect.length < 4) {
+            continue;
+          }
+
+          const [x1, y1, x2, y2] = viewport.convertToViewportRectangle(ann.rect);
+          const left = Math.min(x1, x2);
+          const top = Math.min(y1, y2);
+          const width = Math.abs(x2 - x1);
+          const height = Math.abs(y2 - y1);
+
+          let targetPage: number | undefined;
+          if (ann.dest) {
+            const resolved = await resolveDestinationPage(doc, ann.dest);
+            if (resolved) targetPage = resolved;
+          }
+
+          const externalUrl =
+            ann.url && /^https?:\/\//i.test(ann.url)
+              ? ann.url
+              : ann.unsafeUrl && /^https?:\/\//i.test(ann.unsafeUrl)
+              ? ann.unsafeUrl
+              : undefined;
+
+          if (targetPage || ann.dest || externalUrl) {
+            links.push({
+              key: `${currentPage}-${i}`,
+              left,
+              top,
+              width,
+              height,
+              url: externalUrl,
+              targetPage,
+              rawDest: ann.dest,
+            });
+          }
+        }
+
+        setOverlayLinks(links);
       } finally {
         if (!cancelled) {
           setRendering(false);
@@ -213,13 +385,6 @@ export default function ReadBookPage() {
       cancelled = true;
     };
   }, [pdfDoc, currentPage, scale]);
-
-  function goToPage(target: number) {
-    if (numPages <= 0) return;
-    const clamped = Math.max(1, Math.min(numPages, target));
-    setCurrentPage(clamped);
-    setPageInput(String(clamped));
-  }
 
   function handlePageSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -273,148 +438,3 @@ export default function ReadBookPage() {
             href="/dashboard"
             className="shrink-0 rounded-xl border border-white/15 bg-surfaceElevated px-4 py-2 text-xs font-medium text-slate-200 transition hover:border-white/30 hover:text-white"
           >
-            Back to Library
-          </Link>
-        </div>
-      </header>
-
-      <main className="flex flex-1 flex-col px-4 py-5 sm:px-6">
-        <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col overflow-hidden rounded-2xl border border-white/10 bg-surface shadow-lg">
-          <div
-            ref={wrapperRef}
-            className={`flex flex-1 flex-col select-none ${
-              isFullscreen ? "fixed inset-0 z-50 bg-obsidian" : ""
-            }`}
-            onContextMenu={(e) => e.preventDefault()}
-            onDragStart={(e) => e.preventDefault()}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-surfaceElevated/80 px-4 py-2.5 text-xs text-slate-200">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => goToPage(currentPage - 1)}
-                  disabled={currentPage <= 1 || loading}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white disabled:opacity-40"
-                  aria-label="Previous page"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                </button>
-
-                <form onSubmit={handlePageSubmit} className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={pageInput}
-                    onChange={(e) => setPageInput(e.target.value)}
-                    onBlur={() => setPageInput(String(currentPage))}
-                    className="w-12 rounded-lg border border-white/15 bg-surface px-2 py-1 text-center font-mono text-white focus:border-gold focus:outline-none"
-                    aria-label="Page number"
-                  />
-                  <span className="font-mono text-slate-400">
-                    / {numPages > 0 ? numPages : "-"}
-                  </span>
-                </form>
-
-                <button
-                  type="button"
-                  onClick={() => goToPage(currentPage + 1)}
-                  disabled={numPages === 0 || currentPage >= numPages || loading}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white disabled:opacity-40"
-                  aria-label="Next page"
-                >
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-
-                {rendering && (
-                  <span className="ml-1 inline-flex items-center gap-1.5 text-gold">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span className="hidden sm:inline">Rendering...</span>
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setScale((prev) => Math.max(0.75, Number((prev - 0.15).toFixed(2))))
-                  }
-                  className="inline-flex items-center rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
-                  aria-label="Zoom out"
-                >
-                  <ZoomOut className="h-3.5 w-3.5" />
-                </button>
-
-                <span className="min-w-[3.4rem] text-center font-mono text-white">
-                  {Math.round(scale * 100)}%
-                </span>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setScale((prev) => Math.min(2.2, Number((prev + 0.15).toFixed(2))))
-                  }
-                  className="inline-flex items-center rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
-                  aria-label="Zoom in"
-                >
-                  <ZoomIn className="h-3.5 w-3.5" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setScale(1.15)}
-                  className="inline-flex items-center rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
-                  aria-label="Reset zoom"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={toggleFullscreen}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-gold/40 bg-gold/10 px-3 py-1.5 font-medium text-gold transition hover:bg-gold/20"
-                >
-                  {isFullscreen ? (
-                    <>
-                      <Minimize2 className="h-3.5 w-3.5" />
-                      <span>Exit Fullscreen</span>
-                    </>
-                  ) : (
-                    <>
-                      <Maximize2 className="h-3.5 w-3.5" />
-                      <span>Fullscreen</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {loading && (
-              <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-sm text-slate-300">
-                <Loader2 className="h-6 w-6 animate-spin text-gold" />
-                <p>Loading book...</p>
-              </div>
-            )}
-
-            {error && !loading && (
-              <div className="flex flex-1 flex-col items-center justify-center gap-2 p-10 text-center text-sm text-red-300">
-                <AlertCircle className="h-6 w-6 text-red-400" />
-                <p>{error}</p>
-              </div>
-            )}
-
-            <div
-              className={`flex flex-1 items-start justify-center overflow-auto bg-obsidian/85 p-4 sm:p-6 ${
-                loading || error ? "hidden" : ""
-              }`}
-            >
-              <div className="w-fit max-w-full overflow-hidden rounded-xl border border-white/10 bg-white shadow-2xl">
-                <canvas ref={canvasRef} />
-              </div>
-            </div>
-          </div>
-        </div>
-      </main>
-    </div>
-  );
-}
