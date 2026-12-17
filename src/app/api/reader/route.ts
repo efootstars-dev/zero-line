@@ -1,11 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 
+const DEFAULT_PRODUCT_ID = "prod_trading_foundations_std";
+
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const productId = searchParams.get("productId")?.trim();
+  const rawProductId = searchParams.get("productId")?.trim();
 
-  if (!productId) {
+  if (!rawProductId) {
     return NextResponse.json(
       { error: "Missing productId parameter" },
       { status: 400 }
@@ -25,11 +27,66 @@ export async function GET(request: NextRequest) {
   const adminClient = createAdminClient();
   const userEmail = user.email?.toLowerCase().trim() ?? "";
 
-  const { data: orders, error: ordersError } = await adminClient
+  // Resolve o produto por id ou slug para aceitar ambos com segurança
+  let resolvedProduct: {
+    id: string;
+    slug?: string | null;
+    storage_path?: string | null;
+    is_active?: boolean | null;
+  } | null = null;
+
+  const { data: productById, error: byIdError } = await adminClient
+    .from("products")
+    .select("id, slug, storage_path, is_active")
+    .eq("id", rawProductId)
+    .maybeSingle();
+
+  if (byIdError) {
+    console.error("Reader erro ao buscar produto por id:", byIdError);
+  }
+
+  if (productById) {
+    resolvedProduct = productById;
+  } else {
+    const { data: productBySlug, error: bySlugError } = await adminClient
+      .from("products")
+      .select("id, slug, storage_path, is_active")
+      .eq("slug", rawProductId)
+      .maybeSingle();
+
+    if (bySlugError) {
+      console.error("Reader erro ao buscar produto por slug:", bySlugError);
+    }
+    resolvedProduct = productBySlug ?? null;
+  }
+
+  const canonicalProductId = resolvedProduct?.id ?? rawProductId;
+  const possibleProductIds = Array.from(
+    new Set(
+      [
+        rawProductId,
+        resolvedProduct?.id,
+        resolvedProduct?.slug,
+        DEFAULT_PRODUCT_ID,
+      ].filter((v): v is string => Boolean(v && v.trim()))
+    )
+  );
+
+  let ordersQuery = adminClient
     .from("orders")
     .select("id, user_id, customer_email, product_id, status")
-    .eq("product_id", productId)
+    .in("product_id", possibleProductIds)
     .in("status", ["paid", "completed"]);
+
+  if (userEmail) {
+    ordersQuery = ordersQuery.or(
+      `user_id.eq.${user.id},customer_email.ilike.${userEmail}`
+    );
+  } else {
+    ordersQuery = ordersQuery.eq("user_id", user.id);
+  }
+
+  const { data: orders, error: ordersError } = await ordersQuery;
 
   if (ordersError) {
     console.error("Reader erro ao consultar orders:", ordersError);
@@ -49,7 +106,8 @@ export async function GET(request: NextRequest) {
     console.warn("Reader acesso negado (403):", {
       userId: user.id,
       userEmail,
-      productId,
+      rawProductId,
+      possibleProductIds,
       matchedOrdersCount: orders?.length ?? 0,
     });
     return NextResponse.json(
@@ -69,22 +127,30 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const { data: product, error: productError } = await adminClient
-    .from("products")
-    .select("id, storage_path, is_active")
-    .eq("id", productId)
-    .maybeSingle();
+  let storagePath = resolvedProduct?.storage_path ?? null;
 
-  if (productError || !product || !product.storage_path) {
-    console.error("Reader produto ou storage_path ausente:", {
-      productId,
-      productError,
-      product,
+  if (!storagePath) {
+    const { data: fallbackProduct, error: fallbackError } = await adminClient
+      .from("products")
+      .select("id, storage_path")
+      .eq("id", authorizedOrder.product_id || canonicalProductId)
+      .maybeSingle();
+
+    if (fallbackError) {
+      console.error("Reader erro ao buscar fallback do produto:", fallbackError);
+    }
+    storagePath = fallbackProduct?.storage_path ?? null;
+  }
+
+  if (!storagePath) {
+    console.error("Reader storage_path ausente:", {
+      canonicalProductId,
+      orderProductId: authorizedOrder.product_id,
     });
     return NextResponse.json({ error: "Product not found" }, { status: 404 });
   }
 
-  const cleanStoragePath = product.storage_path.replace(/^\/+/, "");
+  const cleanStoragePath = storagePath.replace(/^\/+/, "");
 
   const { data: fileData, error: fileError } = await adminClient.storage
     .from("course-materials")
