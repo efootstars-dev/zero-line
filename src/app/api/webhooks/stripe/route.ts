@@ -41,95 +41,132 @@ export async function POST(request: NextRequest) {
       session.customer_email?.toLowerCase().trim() ||
       null;
 
-    if (customerEmail) {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("id")
-        .eq("email", customerEmail)
-        .maybeSingle();
+    if (!customerEmail) {
+      console.error(
+        "Webhook checkout.session.completed sem e-mail do cliente:",
+        session.id
+      );
+      return NextResponse.json({ received: true });
+    }
 
-      const { data: activeProduct } = await supabase
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("email", customerEmail)
+      .maybeSingle();
+
+    let { data: product } = await supabase
+      .from("products")
+      .select("id, name, price_cents, currency")
+      .eq("is_active", true)
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    if (!product) {
+      const { data: anyProduct } = await supabase
         .from("products")
         .select("id, name, price_cents, currency")
-        .eq("is_active", true)
         .order("created_at", { ascending: true })
         .limit(1)
         .maybeSingle();
+      product = anyProduct ?? null;
+    }
 
-      const productId =
-        session.metadata?.product_id || activeProduct?.id || null;
+    const productId = session.metadata?.product_id || product?.id || null;
 
-      if (productId) {
-        const amountCents =
-          typeof session.amount_total === "number"
-            ? session.amount_total
-            : activeProduct?.price_cents ?? 0;
-        const currency = (
-          session.currency ||
-          activeProduct?.currency ||
-          "usd"
-        ).toUpperCase();
+    if (!productId) {
+      console.error("Nenhum productId encontrado para sessão:", session.id);
+      return NextResponse.json(
+        { error: "No product found to attach to order" },
+        { status: 500 }
+      );
+    }
 
-        const paymentIntentId =
-          typeof session.payment_intent === "string"
-            ? session.payment_intent
-            : session.payment_intent?.id ?? null;
+    const amountCents =
+      typeof session.amount_total === "number"
+        ? session.amount_total
+        : product?.price_cents ?? 0;
+    const currency = (
+      session.currency ||
+      product?.currency ||
+      "usd"
+    ).toUpperCase();
 
-        const customerId =
-          typeof session.customer === "string"
-            ? session.customer
-            : session.customer?.id ?? null;
+    const paymentIntentId =
+      typeof session.payment_intent === "string"
+        ? session.payment_intent
+        : session.payment_intent?.id ?? null;
 
-        const paidAt = new Date().toISOString();
+    const customerId =
+      typeof session.customer === "string"
+        ? session.customer
+        : session.customer?.id ?? null;
 
-        const { data: existingOrder } = await supabase
-          .from("orders")
-          .select("id")
-          .eq("stripe_session_id", session.id)
-          .maybeSingle();
+    const paidAt = new Date().toISOString();
 
-        if (existingOrder) {
-          await supabase
-            .from("orders")
-            .update({
-              user_id: profile?.id ?? null,
-              customer_email: customerEmail,
-              product_id: productId,
-              stripe_payment_intent_id: paymentIntentId,
-              stripe_customer_id: customerId,
-              amount_cents: amountCents,
-              currency,
-              status: "paid",
-              paid_at: paidAt,
-              updated_at: paidAt,
-            })
-            .eq("id", existingOrder.id);
-        } else {
-          await supabase.from("orders").insert({
-            user_id: profile?.id ?? null,
-            customer_email: customerEmail,
-            product_id: productId,
-            stripe_session_id: session.id,
-            stripe_payment_intent_id: paymentIntentId,
-            stripe_customer_id: customerId,
-            amount_cents: amountCents,
-            currency,
-            status: "paid",
-            paid_at: paidAt,
-          });
-        }
+    const { data: existingOrder } = await supabase
+      .from("orders")
+      .select("id")
+      .eq("stripe_session_id", session.id)
+      .maybeSingle();
 
-        await sendPurchaseConfirmationEmail({
-          to: customerEmail,
-          customerName: session.customer_details?.name,
-          productName:
-            session.metadata?.productName ||
-            session.metadata?.product_name ||
-            activeProduct?.name ||
-            "Digital Trading Book",
-        });
+    if (existingOrder) {
+      const { error: updateError } = await supabase
+        .from("orders")
+        .update({
+          user_id: profile?.id ?? null,
+          customer_email: customerEmail,
+          product_id: productId,
+          stripe_payment_intent_id: paymentIntentId,
+          stripe_customer_id: customerId,
+          amount_cents: amountCents,
+          currency,
+          status: "paid",
+          paid_at: paidAt,
+          updated_at: paidAt,
+        })
+        .eq("id", existingOrder.id);
+
+      if (updateError) {
+        console.error("Erro ao atualizar order no Supabase:", updateError);
+        return NextResponse.json(
+          { error: "Failed to update order" },
+          { status: 500 }
+        );
+      }
+    } else {
+      const { error: insertError } = await supabase.from("orders").insert({
+        user_id: profile?.id ?? null,
+        customer_email: customerEmail,
+        product_id: productId,
+        stripe_session_id: session.id,
+        stripe_payment_intent_id: paymentIntentId,
+        stripe_customer_id: customerId,
+        amount_cents: amountCents,
+        currency,
+        status: "paid",
+        paid_at: paidAt,
+      });
+
+      if (insertError) {
+        console.error("Erro ao inserir order no Supabase:", insertError);
+        return NextResponse.json(
+          { error: "Failed to insert order" },
+          { status: 500 }
+        );
       }
     }
+
+    await sendPurchaseConfirmationEmail({
+      to: customerEmail,
+      customerName: session.customer_details?.name,
+      productName:
+        session.metadata?.productName ||
+        session.metadata?.product_name ||
+        product?.name ||
+        "Digital Trading Book",
+    });
   }
 
   return NextResponse.json({ received: true });
