@@ -57,10 +57,10 @@ function loadPdfJsScript(): Promise<PdfJsGlobal> {
     if (existing) {
       existing.addEventListener("load", () => {
         if (window.pdfjsLib) resolve(window.pdfjsLib);
-        else reject(new Error("Falha ao inicializar o leitor de PDF."));
+        else reject(new Error("Failed to initialize the PDF reader."));
       });
       existing.addEventListener("error", () =>
-        reject(new Error("Não foi possível carregar o script do leitor."))
+        reject(new Error("Could not load the reader script."))
       );
       return;
     }
@@ -78,42 +78,17 @@ function loadPdfJsScript(): Promise<PdfJsGlobal> {
     const onReady = () => {
       window.removeEventListener("pdfjs-ready", onReady);
       if (window.pdfjsLib) resolve(window.pdfjsLib);
-      else reject(new Error("Falha ao carregar o motor do PDF."));
+      else reject(new Error("Failed to load the PDF engine."));
     };
 
     window.addEventListener("pdfjs-ready", onReady);
     script.onerror = () => {
       window.removeEventListener("pdfjs-ready", onReady);
-      reject(new Error("Erro ao baixar o motor do leitor de PDF."));
+      reject(new Error("Error downloading the PDF reader engine."));
     };
 
     document.head.appendChild(script);
   });
-}
-
-function drawWatermark(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  text: string
-) {
-  if (!text) return;
-  ctx.save();
-  ctx.globalAlpha = 0.11;
-  ctx.fillStyle = "#1e293b";
-  ctx.font = "600 16px sans-serif";
-  ctx.translate(width / 2, height / 2);
-  ctx.rotate((-28 * Math.PI) / 180);
-
-  const stepX = 280;
-  const stepY = 170;
-
-  for (let y = -height; y <= height; y += stepY) {
-    for (let x = -width; x <= width; x += stepX) {
-      ctx.fillText(text, x, y);
-    }
-  }
-  ctx.restore();
 }
 
 export default function ReadBookPage() {
@@ -132,7 +107,6 @@ export default function ReadBookPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [rendering, setRendering] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [watermarkText, setWatermarkText] = useState<string>("Leitor protegido");
 
   useEffect(() => {
     function handleFullscreenChange() {
@@ -161,19 +135,13 @@ export default function ReadBookPage() {
         ]);
 
         if (!res.ok) {
-          throw new Error(`Não foi possível carregar o livro (${res.status}).`);
+          throw new Error(`Unable to load book (${res.status}).`);
         }
-
-        const headerEmail =
-          res.headers.get("x-user-email") ||
-          res.headers.get("x-reader-watermark") ||
-          "Leitor protegido";
 
         const arrayBuffer = await res.arrayBuffer();
         const doc = await pdfjs.getDocument({ data: arrayBuffer }).promise;
 
         if (cancelled) return;
-        setWatermarkText(headerEmail);
         setPdfDoc(doc);
         setNumPages(doc.numPages);
         setCurrentPage(1);
@@ -183,7 +151,7 @@ export default function ReadBookPage() {
         setError(
           err instanceof Error
             ? err.message
-            : "Ocorreu um erro ao abrir o arquivo PDF."
+            : "An error occurred while opening the PDF file."
         );
       } finally {
         if (!cancelled) {
@@ -232,9 +200,6 @@ export default function ReadBookPage() {
         context.clearRect(0, 0, viewport.width, viewport.height);
 
         await page.render({ canvasContext: context, viewport }).promise;
-        if (cancelled) return;
-
-        drawWatermark(context, viewport.width, viewport.height, watermarkText);
       } finally {
         if (!cancelled) {
           setRendering(false);
@@ -247,7 +212,7 @@ export default function ReadBookPage() {
     return () => {
       cancelled = true;
     };
-  }, [pdfDoc, currentPage, scale, watermarkText]);
+  }, [pdfDoc, currentPage, scale]);
 
   function goToPage(target: number) {
     if (numPages <= 0) return;
@@ -299,7 +264,7 @@ export default function ReadBookPage() {
                 Reader Workspace
               </p>
               <h1 className="truncate text-sm font-semibold text-white sm:text-base">
-                Leitor de E-book
+                E-Book Reader
               </h1>
             </div>
           </div>
@@ -330,7 +295,7 @@ export default function ReadBookPage() {
                   onClick={() => goToPage(currentPage - 1)}
                   disabled={currentPage <= 1 || loading}
                   className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white disabled:opacity-40"
-                  aria-label="Página anterior"
+                  aria-label="Previous page"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                 </button>
@@ -343,7 +308,7 @@ export default function ReadBookPage() {
                     onChange={(e) => setPageInput(e.target.value)}
                     onBlur={() => setPageInput(String(currentPage))}
                     className="w-12 rounded-lg border border-white/15 bg-surface px-2 py-1 text-center font-mono text-white focus:border-gold focus:outline-none"
-                    aria-label="Número da página"
+                    aria-label="Page number"
                   />
                   <span className="font-mono text-slate-400">
                     / {numPages > 0 ? numPages : "-"}
@@ -355,7 +320,7 @@ export default function ReadBookPage() {
                   onClick={() => goToPage(currentPage + 1)}
                   disabled={numPages === 0 || currentPage >= numPages || loading}
                   className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white disabled:opacity-40"
-                  aria-label="Próxima página"
+                  aria-label="Next page"
                 >
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
@@ -363,7 +328,7 @@ export default function ReadBookPage() {
                 {rendering && (
                   <span className="ml-1 inline-flex items-center gap-1.5 text-gold">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span className="hidden sm:inline">Renderizando...</span>
+                    <span className="hidden sm:inline">Rendering...</span>
                   </span>
                 )}
               </div>
@@ -375,7 +340,7 @@ export default function ReadBookPage() {
                     setScale((prev) => Math.max(0.75, Number((prev - 0.15).toFixed(2))))
                   }
                   className="inline-flex items-center rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
-                  aria-label="Diminuir zoom"
+                  aria-label="Zoom out"
                 >
                   <ZoomOut className="h-3.5 w-3.5" />
                 </button>
@@ -390,7 +355,7 @@ export default function ReadBookPage() {
                     setScale((prev) => Math.min(2.2, Number((prev + 0.15).toFixed(2))))
                   }
                   className="inline-flex items-center rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
-                  aria-label="Aumentar zoom"
+                  aria-label="Zoom in"
                 >
                   <ZoomIn className="h-3.5 w-3.5" />
                 </button>
@@ -399,7 +364,7 @@ export default function ReadBookPage() {
                   type="button"
                   onClick={() => setScale(1.15)}
                   className="inline-flex items-center rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
-                  aria-label="Resetar zoom"
+                  aria-label="Reset zoom"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                 </button>
@@ -412,12 +377,12 @@ export default function ReadBookPage() {
                   {isFullscreen ? (
                     <>
                       <Minimize2 className="h-3.5 w-3.5" />
-                      <span>Sair da tela cheia</span>
+                      <span>Exit Fullscreen</span>
                     </>
                   ) : (
                     <>
                       <Maximize2 className="h-3.5 w-3.5" />
-                      <span>Tela cheia</span>
+                      <span>Fullscreen</span>
                     </>
                   )}
                 </button>
@@ -427,7 +392,7 @@ export default function ReadBookPage() {
             {loading && (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-sm text-slate-300">
                 <Loader2 className="h-6 w-6 animate-spin text-gold" />
-                <p>Carregando livro...</p>
+                <p>Loading book...</p>
               </div>
             )}
 
