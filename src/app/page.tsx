@@ -26,93 +26,8 @@ const TRADING_FOUNDATIONS_FALLBACK: ProductRow = {
   price_cents: 2400,
   currency: "USD",
   page_count: 54,
-  cover_url: null,
+  cover_url: "/trading-foundations-cover.png",
 };
-
-function BookCoverIllustration({
-  title,
-  subtitle,
-  pageCount,
-}: {
-  title: string;
-  subtitle: string | null;
-  pageCount: number | null;
-}) {
-  return (
-    <div className="relative mt-5 overflow-hidden rounded-xl border border-slate-800 bg-slate-950 p-6 text-white shadow-md">
-      <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-amber-500/15 blur-2xl" />
-      <div className="pointer-events-none absolute -bottom-14 -left-10 h-44 w-44 rounded-full bg-emerald-500/10 blur-2xl" />
-
-      <div className="relative flex items-center justify-between gap-3">
-        <img
-          src="/logo.png"
-          alt="ZERO LINE"
-          className="h-6 w-auto brightness-0 invert object-contain"
-        />
-        <span className="rounded border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-300">
-          {pageCount ? `${pageCount} Pages` : "Digital Guide"}
-        </span>
-      </div>
-
-      <div className="relative mt-6">
-        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-amber-400">
-          Self-Study Edition
-        </p>
-        <h2 className="mt-1.5 text-2xl font-bold leading-tight tracking-tight text-white">
-          {title}
-        </h2>
-        {subtitle && (
-          <p className="mt-2 text-xs leading-relaxed text-slate-300">
-            {subtitle}
-          </p>
-        )}
-      </div>
-
-      <div className="relative mt-6 rounded-lg border border-white/10 bg-white/5 p-3.5">
-        <div className="mb-2 flex items-center justify-between font-mono text-[10px] text-slate-400">
-          <span>6 CORE MODULES</span>
-          <span className="text-emerald-400">RISK + CHART STRUCTURE</span>
-        </div>
-        <svg
-          viewBox="0 0 320 64"
-          className="h-14 w-full"
-          role="img"
-          aria-label="Illustrative market chart graphic on book cover"
-        >
-          <line
-            x1="0"
-            y1="52"
-            x2="320"
-            y2="52"
-            stroke="rgba(148,163,184,0.2)"
-            strokeWidth="1"
-            strokeDasharray="3 3"
-          />
-          <line
-            x1="0"
-            y1="28"
-            x2="320"
-            y2="28"
-            stroke="rgba(148,163,184,0.15)"
-            strokeWidth="1"
-            strokeDasharray="3 3"
-          />
-          <polyline
-            fill="none"
-            stroke="#f59e0b"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            points="6,50 42,42 74,46 112,30 148,35 186,18 224,23 264,10 314,6"
-          />
-          <circle cx="112" cy="30" r="3.5" fill="#fbbf24" />
-          <circle cx="186" cy="18" r="3.5" fill="#fbbf24" />
-          <circle cx="314" cy="6" r="4" fill="#34d399" />
-        </svg>
-      </div>
-    </div>
-  );
-}
 
 export default async function HomePage() {
   const supabase = await createClient();
@@ -131,6 +46,7 @@ export default async function HomePage() {
     .maybeSingle();
 
   const book: ProductRow = product ?? TRADING_FOUNDATIONS_FALLBACK;
+  const coverSrc = book.cover_url || "/trading-foundations-cover.png";
 
   let hasOwnedBook = false;
   if (user) {
@@ -284,21 +200,13 @@ export default async function HomePage() {
                   </span>
                 </div>
 
-                {book.cover_url ? (
-                  <div className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                    <img
-                      src={book.cover_url}
-                      alt={`${book.title} cover`}
-                      className="h-64 w-full object-cover"
-                    />
-                  </div>
-                ) : (
-                  <BookCoverIllustration
-                    title={book.title}
-                    subtitle={book.subtitle}
-                    pageCount={book.page_count}
+                <div className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                  <img
+                    src={coverSrc}
+                    alt={`${book.title} cover`}
+                    className="w-full h-auto object-cover"
                   />
-                )}
+                </div>
 
                 {book.description && (
                   <p className="mt-5 text-sm leading-relaxed text-slate-600">
