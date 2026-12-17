@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import BrandLogo from "@/components/BrandLogo";
+import PdfReader from "@/components/PdfReader";
 
 export const dynamic = "force-dynamic";
 
@@ -87,11 +88,7 @@ export default async function ReadBookPage({ params }: ReadPageProps) {
 
       <main className="flex flex-1 flex-col px-4 py-5 sm:px-6">
         <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col overflow-hidden rounded-2xl border border-white/10 bg-surface shadow-lg">
-          <iframe
-            src={readerSrc}
-            title={product.title}
-            className="min-h-[82vh] w-full flex-1 border-0"
-          />
+          <PdfReader src={readerSrc} title={product.title} />
         </div>
       </main>
     </div>
