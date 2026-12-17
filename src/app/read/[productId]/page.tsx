@@ -534,4 +534,386 @@ export default function ReadBookPage() {
   }
 
   function clearPageMarkups() {
-    setHighlights((prev) => prev.filter((h
+    setHighlights((prev) => prev.filter((h) => h.page !== currentPage));
+    setNotes((prev) => prev.filter((n) => n.page !== currentPage));
+    setActiveNoteId(null);
+  }  const pageHighlights = highlights.filter((h) => h.page === currentPage);
+  const pageNotes = notes.filter((n) => n.page === currentPage);
+
+  return (
+    <div className="min-h-screen bg-obsidian text-slate-100 flex flex-col">
+      {!isFullscreen && (
+        <header className="sticky top-0 z-20 border-b border-white/10 bg-surface/95 px-6 py-3.5 backdrop-blur-md">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-5">
+              <Link href="/dashboard" className="inline-flex shrink-0 items-center">
+                <BrandLogo />
+              </Link>
+
+              <span className="hidden h-4 w-px bg-white/15 sm:inline-block" />
+
+              <div className="min-w-0">
+                <p className="font-mono text-[11px] tracking-[0.18em] text-gold uppercase">
+                  Reader Workspace
+                </p>
+                <h1 className="truncate text-sm font-semibold text-white sm:text-base">
+                  E-Book Reader
+                </h1>
+              </div>
+            </div>
+
+            <Link
+              href="/dashboard"
+              className="shrink-0 rounded-xl border border-white/15 bg-surfaceElevated px-4 py-2 text-xs font-medium text-slate-200 transition hover:border-white/30 hover:text-white"
+            >
+              Back to Library
+            </Link>
+          </div>
+        </header>
+      )}
+
+      <main
+        className={`flex flex-1 flex-col ${
+          isFullscreen ? "p-0" : "px-4 py-5 sm:px-6"
+        }`}
+      >
+        <div
+          ref={readerShellRef}
+          className={`flex flex-1 flex-col bg-surface ${
+            isFullscreen
+              ? "h-screen w-screen rounded-none border-0"
+              : "mx-auto w-full max-w-6xl overflow-hidden rounded-2xl border border-white/10 shadow-lg"
+          }`}
+          onContextMenu={(e) => e.preventDefault()}
+          onDragStart={(e) => e.preventDefault()}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-surfaceElevated/80 px-4 py-2.5 text-xs text-slate-200 select-none">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => goToPage(currentPage - 1)}
+                disabled={currentPage <= 1 || loading}
+                className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white disabled:opacity-40"
+                aria-label="Previous page"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+
+              <form onSubmit={handlePageSubmit} className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={pageInput}
+                  onChange={(e) => setPageInput(e.target.value)}
+                  onBlur={() => setPageInput(String(currentPage))}
+                  className="w-12 rounded-lg border border-white/15 bg-surface px-2 py-1 text-center font-mono text-white focus:border-gold focus:outline-none"
+                  aria-label="Page number"
+                />
+                <span className="font-mono text-slate-400">
+                  / {numPages > 0 ? numPages : "-"}
+                </span>
+              </form>
+
+              <button
+                type="button"
+                onClick={() => goToPage(currentPage + 1)}
+                disabled={numPages === 0 || currentPage >= numPages || loading}
+                className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white disabled:opacity-40"
+                aria-label="Next page"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+
+              {rendering && (
+                <span className="ml-1 inline-flex items-center gap-1.5 text-gold">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span className="hidden sm:inline">Rendering...</span>
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setToolMode("browse")}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 transition ${
+                  toolMode === "browse"
+                    ? "border-gold bg-gold/20 text-gold"
+                    : "border-white/15 bg-surface text-slate-300 hover:text-white"
+                }`}
+                title="Navegar e clicar em links"
+              >
+                <MousePointer className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Links</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setToolMode("highlight")}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 transition ${
+                  toolMode === "highlight"
+                    ? "border-amber-400 bg-amber-400/20 text-amber-300"
+                    : "border-white/15 bg-surface text-slate-300 hover:text-white"
+                }`}
+                title="Arrastar para destacar na página"
+              >
+                <Highlighter className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Destaque</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setToolMode("note")}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 transition ${
+                  toolMode === "note"
+                    ? "border-amber-400 bg-amber-400/20 text-amber-300"
+                    : "border-white/15 bg-surface text-slate-300 hover:text-white"
+                }`}
+                title="Clicar na página para adicionar anotação"
+              >
+                <StickyNote className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Nota</span>
+              </button>
+
+              {(pageHighlights.length > 0 || pageNotes.length > 0) && (
+                <button
+                  type="button"
+                  onClick={clearPageMarkups}
+                  className="inline-flex items-center gap-1 rounded-lg border border-red-400/30 bg-red-500/10 px-2.5 py-1.5 text-red-300 transition hover:bg-red-500/20"
+                  title="Limpar destaques e notas desta página"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setScale((prev) => Math.max(0.75, Number((prev - 0.15).toFixed(2))))
+                }
+                className="inline-flex items-center rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
+                aria-label="Zoom out"
+              >
+                <ZoomOut className="h-3.5 w-3.5" />
+              </button>
+
+              <span className="min-w-[3.4rem] text-center font-mono text-white">
+                {Math.round(scale * 100)}%
+              </span>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setScale((prev) => Math.min(2.2, Number((prev + 0.15).toFixed(2))))
+                }
+                className="inline-flex items-center rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
+                aria-label="Zoom in"
+              >
+                <ZoomIn className="h-3.5 w-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setScale(1.2)}
+                className="inline-flex items-center rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
+                aria-label="Reset zoom"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-gold/40 bg-gold/10 px-3 py-1.5 font-medium text-gold transition hover:bg-gold/20"
+              >
+                {isFullscreen ? (
+                  <>
+                    <Minimize2 className="h-3.5 w-3.5" />
+                    <span>Exit Fullscreen</span>
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 className="h-3.5 w-3.5" />
+                    <span>Fullscreen</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {loading && (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-sm text-slate-300">
+              <Loader2 className="h-6 w-6 animate-spin text-gold" />
+              <p>Loading book...</p>
+            </div>
+          )}
+
+          {error && !loading && (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-10 text-center text-sm text-red-300">
+              <AlertCircle className="h-6 w-6 text-red-400" />
+              <p>{error}</p>
+            </div>
+          )}
+
+          <div
+            className={`flex flex-1 items-start justify-center overflow-auto bg-obsidian/85 ${
+              isFullscreen ? "h-full w-full p-4" : "p-4 sm:p-6"
+            } ${loading || error ? "hidden" : ""}`}
+          >
+            <div
+              ref={pageBoxRef}
+              onMouseDown={handleOverlayMouseDown}
+              onMouseMove={handleOverlayMouseMove}
+              onMouseUp={handleOverlayMouseUp}
+              className={`relative shrink-0 rounded-xl border border-white/10 bg-white shadow-2xl ${
+                toolMode === "highlight"
+                  ? "cursor-crosshair"
+                  : toolMode === "note"
+                  ? "cursor-cell"
+                  : ""
+              }`}
+              style={
+                pageSize.width > 0 && pageSize.height > 0
+                  ? { width: pageSize.width, height: pageSize.height }
+                  : undefined
+              }
+            >
+              <canvas ref={canvasRef} />
+
+              {pageSize.width > 0 && pageSize.height > 0 && (
+                <div
+                  className="pointer-events-none absolute inset-0"
+                  style={{ width: pageSize.width, height: pageSize.height }}
+                >
+                  {pageHighlights.map((h) => (
+                    <div
+                      key={h.id}
+                      className="absolute rounded-sm bg-amber-300/40 mix-blend-multiply"
+                      style={{
+                        left: `${h.leftRatio * pageSize.width}px`,
+                        top: `${h.topRatio * pageSize.height}px`,
+                        width: `${h.widthRatio * pageSize.width}px`,
+                        height: `${h.heightRatio * pageSize.height}px`,
+                      }}
+                    />
+                  ))}
+
+                  {draftHighlight && (
+                    <div
+                      className="absolute rounded-sm border border-amber-500 bg-amber-300/35"
+                      style={{
+                        left: `${Math.min(
+                          draftHighlight.startX,
+                          draftHighlight.currentX
+                        )}px`,
+                        top: `${Math.min(
+                          draftHighlight.startY,
+                          draftHighlight.currentY
+                        )}px`,
+                        width: `${Math.abs(
+                          draftHighlight.currentX - draftHighlight.startX
+                        )}px`,
+                        height: `${Math.abs(
+                          draftHighlight.currentY - draftHighlight.startY
+                        )}px`,
+                      }}
+                    />
+                  )}
+
+                  {toolMode === "browse" &&
+                    overlayLinks.map((link) => (
+                      <a
+                        key={link.key}
+                        href={link.url || "#"}
+                        onClick={(e) => handleLinkClick(e, link)}
+                        title={
+                          link.targetPage
+                            ? `Ir para a página ${link.targetPage}`
+                            : link.url || "Ir para destino no PDF"
+                        }
+                        className="pointer-events-auto absolute cursor-pointer rounded transition hover:bg-amber-400/20 hover:ring-1 hover:ring-amber-400/60"
+                        style={{
+                          left: `${link.left}px`,
+                          top: `${link.top}px`,
+                          width: `${link.width}px`,
+                          height: `${link.height}px`,
+                        }}
+                      />
+                    ))}
+
+                  {pageNotes.map((note) => {
+                    const leftPx = note.leftRatio * pageSize.width;
+                    const topPx = note.topRatio * pageSize.height;
+                    const isOpen = activeNoteId === note.id;
+
+                    return (
+                      <div
+                        key={note.id}
+                        className="pointer-events-auto absolute z-20"
+                        style={{ left: `${leftPx}px`, top: `${topPx}px` }}
+                        onMouseDown={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveNoteId((prev) => (prev === note.id ? null : note.id))
+                          }
+                          className="flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-amber-600 bg-amber-300 text-slate-950 shadow-md transition hover:scale-110"
+                          title={note.text || "Anotação"}
+                        >
+                          <StickyNote className="h-3.5 w-3.5" />
+                        </button>
+
+                        {isOpen && (
+                          <div className="mt-1 w-56 rounded-xl border border-amber-400/60 bg-slate-950/95 p-2.5 text-xs text-slate-100 shadow-2xl">
+                            <textarea
+                              rows={3}
+                              value={note.text}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setNotes((prev) =>
+                                  prev.map((item) =>
+                                    item.id === note.id ? { ...item, text: val } : item
+                                  )
+                                );
+                              }}
+                              placeholder="Escreva sua anotação..."
+                              className="w-full resize-none rounded-lg border border-white/15 bg-slate-900 p-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+                            />
+                            <div className="mt-2 flex items-center justify-between">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setNotes((prev) =>
+                                    prev.filter((item) => item.id !== note.id)
+                                  );
+                                  setActiveNoteId(null);
+                                }}
+                                className="text-[11px] text-red-400 hover:underline"
+                              >
+                                Excluir
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setActiveNoteId(null)}
+                                className="rounded-md bg-amber-400 px-2.5 py-1 text-[11px] font-semibold text-slate-950"
+                              >
+                                Pronto
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
