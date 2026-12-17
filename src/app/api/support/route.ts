@@ -20,7 +20,7 @@ export async function GET() {
     const { data, error } = await adminClient
       .from("support_messages")
       .select(
-        "id, conversation_id, user_id, customer_email, sender_role, message, created_at"
+        "id, conversation_id, sender_id, user_id, customer_email, sender_role, message, created_at"
       )
       .order("created_at", { ascending: true });
 
@@ -36,7 +36,7 @@ export async function GET() {
   const { data, error } = await adminClient
     .from("support_messages")
     .select(
-      "id, conversation_id, user_id, customer_email, sender_role, message, created_at"
+      "id, conversation_id, sender_id, user_id, customer_email, sender_role, message, created_at"
     )
     .order("created_at", { ascending: true });
 
@@ -47,6 +47,7 @@ export async function GET() {
   const userMessages = (data ?? []).filter(
     (msg) =>
       msg.user_id === user.id ||
+      msg.sender_id === user.id ||
       (userEmail && msg.customer_email?.toLowerCase().trim() === userEmail)
   );
 
@@ -145,13 +146,14 @@ export async function POST(request: NextRequest) {
     .from("support_messages")
     .insert({
       conversation_id: conversationId,
+      sender_id: user.id,
       user_id: userIdToStore,
       customer_email: customerEmail,
       sender_role: senderRole,
       message: rawMessage,
     })
     .select(
-      "id, conversation_id, user_id, customer_email, sender_role, message, created_at"
+      "id, conversation_id, sender_id, user_id, customer_email, sender_role, message, created_at"
     )
     .single();
 
