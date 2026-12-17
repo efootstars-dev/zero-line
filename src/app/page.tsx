@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { formatCurrency } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +13,7 @@ type ProductRow = {
   price_cents: number;
   currency: string;
   page_count: number | null;
+  cover_url?: string | null;
 };
 
 const TRADING_FOUNDATIONS_FALLBACK: ProductRow = {
@@ -25,6 +26,7 @@ const TRADING_FOUNDATIONS_FALLBACK: ProductRow = {
   price_cents: 2400,
   currency: "USD",
   page_count: 54,
+  cover_url: null,
 };
 
 export default async function HomePage() {
@@ -44,6 +46,27 @@ export default async function HomePage() {
     .maybeSingle();
 
   const book: ProductRow = product ?? TRADING_FOUNDATIONS_FALLBACK;
+
+  let hasOwnedBook = false;
+  if (user) {
+    const adminClient = createAdminClient();
+    const userEmail = user.email?.toLowerCase().trim() ?? "";
+
+    const { data: orders } = await adminClient
+      .from("orders")
+      .select("id, user_id, customer_email, status")
+      .eq("product_id", book.id)
+      .in("status", ["paid", "completed"]);
+
+    hasOwnedBook = Boolean(
+      orders?.some(
+        (order) =>
+          order.user_id === user.id ||
+          (userEmail && order.customer_email?.toLowerCase().trim() === userEmail)
+      )
+    );
+  }
+
   const checkoutUrl =
     process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK || "/login";
   const supportEmail =
@@ -122,20 +145,39 @@ export default async function HomePage() {
             </p>
 
             <div className="flex flex-wrap items-center gap-4 pt-2">
-              <a
-                href={checkoutUrl}
-                className="rounded-md bg-slate-900 px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
-              >
-                Buy {book.title} (
-                {formatCurrency(book.price_cents, book.currency)})
-              </a>
+              {hasOwnedBook ? (
+                <>
+                  <Link
+                    href={`/read/${book.id}`}
+                    className="rounded-md bg-slate-900 px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+                  >
+                    Read {book.title}
+                  </Link>
+                  <Link
+                    href="/dashboard"
+                    className="rounded-md border border-slate-300 bg-white px-6 py-3.5 text-sm font-medium text-slate-800 transition hover:border-slate-400 hover:bg-slate-100"
+                  >
+                    Open My Library
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <a
+                    href={checkoutUrl}
+                    className="rounded-md bg-slate-900 px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+                  >
+                    Buy {book.title} (
+                    {formatCurrency(book.price_cents, book.currency)})
+                  </a>
 
-              <Link
-                href={user ? "/dashboard" : "/login"}
-                className="rounded-md border border-slate-300 bg-white px-6 py-3.5 text-sm font-medium text-slate-800 transition hover:border-slate-400 hover:bg-slate-100"
-              >
-                {user ? "Open My Library" : "Already Purchased? Sign In"}
-              </Link>
+                  <Link
+                    href={user ? "/dashboard" : "/login"}
+                    className="rounded-md border border-slate-300 bg-white px-6 py-3.5 text-sm font-medium text-slate-800 transition hover:border-slate-400 hover:bg-slate-100"
+                  >
+                    {user ? "Open My Library" : "Already Purchased? Sign In"}
+                  </Link>
+                </>
+              )}
             </div>
           </div>
 
@@ -153,23 +195,33 @@ export default async function HomePage() {
                 </span>
               </div>
 
-              <div className="mt-5 flex h-52 flex-col justify-between rounded-lg border border-slate-200 bg-slate-50 p-6">
-                <img
-                  src="/logo.png"
-                  alt="ZERO LINE"
-                  className="h-7 w-fit object-contain"
-                />
-                <div>
-                  <h2 className="text-2xl font-bold text-slate-950">
-                    {book.title}
-                  </h2>
-                  {book.subtitle && (
-                    <p className="mt-1.5 text-sm text-slate-600">
-                      {book.subtitle}
-                    </p>
-                  )}
+              {book.cover_url ? (
+                <div className="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                  <img
+                    src={book.cover_url}
+                    alt={`${book.title} cover`}
+                    className="h-64 w-full object-cover"
+                  />
                 </div>
-              </div>
+              ) : (
+                <div className="mt-5 flex h-52 flex-col justify-between rounded-lg border border-slate-200 bg-slate-50 p-6">
+                  <img
+                    src="/logo.png"
+                    alt="ZERO LINE"
+                    className="h-7 w-fit object-contain"
+                  />
+                  <div>
+                    <h2 className="text-2xl font-bold text-slate-950">
+                      {book.title}
+                    </h2>
+                    {book.subtitle && (
+                      <p className="mt-1.5 text-sm text-slate-600">
+                        {book.subtitle}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {book.description && (
                 <p className="mt-5 text-sm leading-relaxed text-slate-600">
@@ -178,21 +230,43 @@ export default async function HomePage() {
               )}
 
               <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-5">
-                <div>
-                  <span className="block font-mono text-[11px] uppercase tracking-wider text-slate-500">
-                    One-Time Purchase
-                  </span>
-                  <span className="text-2xl font-bold text-slate-950">
-                    {formatCurrency(book.price_cents, book.currency)}
-                  </span>
-                </div>
+                {hasOwnedBook ? (
+                  <>
+                    <div>
+                      <span className="block font-mono text-[11px] uppercase tracking-wider text-emerald-700">
+                        Purchased
+                      </span>
+                      <span className="text-sm font-semibold text-slate-950">
+                        In Your Library
+                      </span>
+                    </div>
 
-                <a
-                  href={checkoutUrl}
-                  className="rounded-md bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
-                >
-                  Buy Now
-                </a>
+                    <Link
+                      href={`/read/${book.id}`}
+                      className="rounded-md bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+                    >
+                      Open Reader
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <span className="block font-mono text-[11px] uppercase tracking-wider text-slate-500">
+                        One-Time Purchase
+                      </span>
+                      <span className="text-2xl font-bold text-slate-950">
+                        {formatCurrency(book.price_cents, book.currency)}
+                      </span>
+                    </div>
+
+                    <a
+                      href={checkoutUrl}
+                      className="rounded-md bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+                    >
+                      Buy Now
+                    </a>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -267,7 +341,7 @@ export default async function HomePage() {
                 Ask a Question
               </a>
               <Link
-                href="/login"
+                href={user ? "/dashboard" : "/login"}
                 className="rounded-md border border-slate-300 bg-slate-50 px-5 py-3 text-center text-sm font-medium text-slate-800 transition hover:bg-slate-100"
               >
                 Open Student Library
