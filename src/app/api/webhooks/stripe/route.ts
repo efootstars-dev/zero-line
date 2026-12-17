@@ -55,6 +55,14 @@ export async function POST(request: NextRequest) {
       .eq("email", customerEmail)
       .maybeSingle();
 
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    console.log("DEBUG SUPABASE:", {
+      url: supabaseUrl,
+      hasServiceKey: Boolean(serviceRoleKey),
+      keyLength: serviceRoleKey.length,
+    });
+
     const identifierFromSession =
       session.metadata?.product_id ||
       session.metadata?.product_slug ||
@@ -69,42 +77,45 @@ export async function POST(request: NextRequest) {
     } | null = null;
 
     if (identifierFromSession) {
-      const { data: byId } = await supabase
+      const { data: byId, error: errById } = await supabase
         .from("products")
         .select("id, name, price_cents, currency")
         .eq("id", identifierFromSession)
         .maybeSingle();
 
+      if (errById) console.error("DEBUG errById:", errById);
+
       if (byId) {
         product = byId;
       } else {
-        const { data: bySlug } = await supabase
+        const { data: bySlug, error: errBySlug } = await supabase
           .from("products")
           .select("id, name, price_cents, currency")
           .eq("slug", identifierFromSession)
           .maybeSingle();
+        if (errBySlug) console.error("DEBUG errBySlug:", errBySlug);
         product = bySlug ?? null;
       }
     }
 
     if (!product) {
-      const { data: activeProduct } = await supabase
+      const { data: activeProduct, error: errActive } = await supabase
         .from("products")
         .select("id, name, price_cents, currency")
         .eq("is_active", true)
-        .order("created_at", { ascending: true })
         .limit(1)
         .maybeSingle();
+      if (errActive) console.error("DEBUG errActive:", errActive);
       product = activeProduct ?? null;
     }
 
     if (!product) {
-      const { data: anyProduct } = await supabase
+      const { data: anyProduct, error: errAny } = await supabase
         .from("products")
         .select("id, name, price_cents, currency")
-        .order("created_at", { ascending: true })
         .limit(1)
         .maybeSingle();
+      if (errAny) console.error("DEBUG errAny:", errAny);
       product = anyProduct ?? null;
     }
 
