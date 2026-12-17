@@ -26,54 +26,50 @@ type PdfAnnotation = {
   unsafeUrl?: string;
 };
 
-type PdfJsViewport = {
+type ReaderViewport = {
   width: number;
   height: number;
-  convertToViewportRectangle: (rect: number[]) => number[];
+  convertToViewportRectangle?: (rect: number[]) => number[];
 };
 
-type PdfJsPage = {
-  getViewport: (params: { scale: number }) => PdfJsViewport;
+type ReaderPage = {
+  getViewport: (params: { scale: number }) => ReaderViewport;
   render: (params: {
     canvasContext: CanvasRenderingContext2D;
-    viewport: PdfJsViewport;
+    viewport: ReaderViewport;
   }) => { promise: Promise<void> };
-  getAnnotations: (params?: { intent?: string }) => Promise<PdfAnnotation[]>;
+  getAnnotations?: (params?: { intent?: string }) => Promise<PdfAnnotation[]>;
 };
 
-type PdfJsDocument = {
+type ReaderDocument = {
   numPages: number;
-  getPage: (pageNumber: number) => Promise<PdfJsPage>;
-  getDestination: (dest: string) => Promise<PdfDestItem[] | null>;
-  getPageIndex: (ref: { num: number; gen?: number }) => Promise<number>;
+  getPage: (pageNumber: number) => Promise<ReaderPage>;
+  getDestination?: (dest: string) => Promise<PdfDestItem[] | null>;
+  getPageIndex?: (ref: { num: number; gen?: number }) => Promise<number>;
 };
 
-type PdfJsGlobal = {
+type ReaderPdfJs = {
   GlobalWorkerOptions: { workerSrc: string };
-  getDocument: (params: { data: ArrayBuffer }) => { promise: Promise<PdfJsDocument> };
-};
-
-type WindowWithPdfJs = Window & {
-  pdfjsLib?: PdfJsGlobal;
+  getDocument: (params: { data: ArrayBuffer }) => { promise: Promise<ReaderDocument> };
 };
 
 const PDFJS_VERSION = "4.10.38";
 const PDFJS_SCRIPT_URL = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VERSION}/pdf.min.mjs`;
 const PDFJS_WORKER_URL = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VERSION}/pdf.worker.min.mjs`;
 
-function getWindowPdfJs(): PdfJsGlobal | undefined {
-  return (window as unknown as WindowWithPdfJs).pdfjsLib;
+function getGlobalPdfJs(): ReaderPdfJs | undefined {
+  return (window as unknown as { pdfjsLib?: ReaderPdfJs }).pdfjsLib;
 }
 
-function setWindowPdfJs(lib: PdfJsGlobal): void {
-  (window as unknown as WindowWithPdfJs).pdfjsLib = lib;
+function setGlobalPdfJs(lib: ReaderPdfJs): void {
+  (window as unknown as { pdfjsLib?: ReaderPdfJs }).pdfjsLib = lib;
 }
 
-function loadPdfJsScript(): Promise<PdfJsGlobal> {
+function loadPdfJsScript(): Promise<ReaderPdfJs> {
   return new Promise((resolve, reject) => {
-    const currentLib = getWindowPdfJs();
-    if (currentLib) {
-      resolve(currentLib);
+    const existingLib = getGlobalPdfJs();
+    if (existingLib) {
+      resolve(existingLib);
       return;
     }
 
@@ -82,7 +78,7 @@ function loadPdfJsScript(): Promise<PdfJsGlobal> {
     );
     if (existing) {
       existing.addEventListener("load", () => {
-        const loaded = getWindowPdfJs();
+        const loaded = getGlobalPdfJs();
         if (loaded) resolve(loaded);
         else reject(new Error("Failed to initialize the PDF reader."));
       });
@@ -104,7 +100,7 @@ function loadPdfJsScript(): Promise<PdfJsGlobal> {
 
     const onReady = () => {
       window.removeEventListener("pdfjs-ready", onReady);
-      const loaded = getWindowPdfJs();
+      const loaded = getGlobalPdfJs();
       if (loaded) resolve(loaded);
       else reject(new Error("Failed to load the PDF engine."));
     };
@@ -137,7 +133,7 @@ export default function ReadBookPage() {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  const [pdfDoc, setPdfDoc] = useState<PdfJsDocument | null>(null);
+  const [pdfDoc, setPdfDoc] = useState<ReaderDocument | null>(null);
   const [numPages, setNumPages] = useState<number>(0);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageInput, setPageInput] = useState<string>("1");
@@ -163,13 +159,14 @@ export default function ReadBookPage() {
   );
 
   async function resolveDestinationPage(
-    doc: PdfJsDocument,
+    doc: ReaderDocument,
     dest: PdfDestItem[] | string | null | undefined
   ): Promise<number | null> {
     if (!dest) return null;
 
     let explicitDest: PdfDestItem[] | null = null;
     if (typeof dest === "string") {
+      if (!doc.getDestination) return null;
       explicitDest = await doc.getDestination(dest);
     } else if (Array.isArray(dest)) {
       explicitDest = dest;
@@ -182,6 +179,7 @@ export default function ReadBookPage() {
       return pageRef + 1;
     }
     if (pageRef && typeof pageRef === "object" && "num" in pageRef) {
+      if (!doc.getPageIndex) return null;
       const pageIndex = await doc.getPageIndex(pageRef);
       return pageIndex + 1;
     }
@@ -269,7 +267,7 @@ export default function ReadBookPage() {
         }
 
         const arrayBuffer = await res.arrayBuffer();
-        setWindowPdfJs(pdfjs);
+        setGlobalPdfJs(pdfjs);
         const doc = await pdfjs.getDocument({ data: arrayBuffer }).promise;
 
         if (cancelled) return;
@@ -338,13 +336,20 @@ export default function ReadBookPage() {
 
         setPageSize({ width: cssWidth, height: cssHeight });
 
-        const annotations = await page.getAnnotations({ intent: "display" });
+        const annotations = page.getAnnotations
+          ? await page.getAnnotations({ intent: "display" })
+          : [];
         if (cancelled) return;
 
         const links: OverlayLink[] = [];
         for (let i = 0; i < annotations.length; i++) {
           const ann = annotations[i];
-          if (ann.subtype !== "Link" || !ann.rect || ann.rect.length < 4) {
+          if (
+            ann.subtype !== "Link" ||
+            !ann.rect ||
+            ann.rect.length < 4 ||
+            typeof viewport.convertToViewportRectangle !== "function"
+          ) {
             continue;
           }
 
