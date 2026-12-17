@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type Stripe from "stripe";
 import { getStripeClient } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/server";
+import { sendPurchaseConfirmationEmail } from "@/lib/send-purchase-email";
 
 export async function POST(request: NextRequest) {
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest) {
 
       const { data: activeProduct } = await supabase
         .from("products")
-        .select("id, price_cents, currency")
+        .select("id, name, price_cents, currency")
         .eq("is_active", true)
         .order("created_at", { ascending: true })
         .limit(1)
@@ -117,6 +118,16 @@ export async function POST(request: NextRequest) {
             paid_at: paidAt,
           });
         }
+
+        await sendPurchaseConfirmationEmail({
+          to: customerEmail,
+          customerName: session.customer_details?.name,
+          productName:
+            session.metadata?.productName ||
+            session.metadata?.product_name ||
+            activeProduct?.name ||
+            "Digital Trading Book",
+        });
       }
     }
   }
