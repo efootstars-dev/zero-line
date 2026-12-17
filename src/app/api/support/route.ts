@@ -20,7 +20,7 @@ export async function GET() {
     const { data, error } = await adminClient
       .from("support_messages")
       .select(
-        "id, conversation_id, sender_id, user_id, customer_email, sender_role, message, created_at"
+        "id, conversation_id, sender_id, user_id, customer_email, sender_role, body, message, created_at"
       )
       .order("created_at", { ascending: true });
 
@@ -28,7 +28,12 @@ export async function GET() {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ messages: data ?? [], isAdmin: true });
+    const normalized = (data ?? []).map((msg) => ({
+      ...msg,
+      message: msg.message ?? msg.body ?? "",
+    }));
+
+    return NextResponse.json({ messages: normalized, isAdmin: true });
   }
 
   const userEmail = user.email?.toLowerCase().trim() ?? "";
@@ -36,7 +41,7 @@ export async function GET() {
   const { data, error } = await adminClient
     .from("support_messages")
     .select(
-      "id, conversation_id, sender_id, user_id, customer_email, sender_role, message, created_at"
+      "id, conversation_id, sender_id, user_id, customer_email, sender_role, body, message, created_at"
     )
     .order("created_at", { ascending: true });
 
@@ -44,12 +49,17 @@ export async function GET() {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  const userMessages = (data ?? []).filter(
-    (msg) =>
-      msg.user_id === user.id ||
-      msg.sender_id === user.id ||
-      (userEmail && msg.customer_email?.toLowerCase().trim() === userEmail)
-  );
+  const userMessages = (data ?? [])
+    .filter(
+      (msg) =>
+        msg.user_id === user.id ||
+        msg.sender_id === user.id ||
+        (userEmail && msg.customer_email?.toLowerCase().trim() === userEmail)
+    )
+    .map((msg) => ({
+      ...msg,
+      message: msg.message ?? msg.body ?? "",
+    }));
 
   return NextResponse.json({ messages: userMessages, isAdmin: false });
 }
@@ -150,10 +160,11 @@ export async function POST(request: NextRequest) {
       user_id: userIdToStore,
       customer_email: customerEmail,
       sender_role: senderRole,
+      body: rawMessage,
       message: rawMessage,
     })
     .select(
-      "id, conversation_id, sender_id, user_id, customer_email, sender_role, message, created_at"
+      "id, conversation_id, sender_id, user_id, customer_email, sender_role, body, message, created_at"
     )
     .single();
 
@@ -161,5 +172,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ message: data }, { status: 201 });
+  return NextResponse.json(
+    {
+      message: {
+        ...data,
+        message: data.message ?? data.body ?? rawMessage,
+      },
+    },
+    { status: 201 }
+  );
 }
