@@ -86,19 +86,23 @@ export default async function HomePage() {
           </Link>
 
           <nav className="flex items-center gap-6 text-sm font-medium">
-            {!hasOwnedBook && (
-              <a
-                href="#library"
-                className="hidden text-slate-600 transition hover:text-slate-950 sm:inline"
-              >
-                Library
-              </a>
-            )}
             <a
-              href="#ask-instructor"
+              href="#catalog"
               className="hidden text-slate-600 transition hover:text-slate-950 sm:inline"
             >
-              Ask a Question
+              Catalog
+            </a>
+            <a
+              href="#about"
+              className="hidden text-slate-600 transition hover:text-slate-950 md:inline"
+            >
+              About
+            </a>
+            <a
+              href="#contact"
+              className="hidden text-slate-600 transition hover:text-slate-950 sm:inline"
+            >
+              Contact
             </a>
 
             {user ? (
@@ -129,7 +133,8 @@ export default async function HomePage() {
       </header>
 
       <main className="mx-auto w-full max-w-6xl px-6 py-16 space-y-20">
-        <section className="grid items-center gap-12 lg:grid-cols-12">
+        {/* Hero and Catalog Showcase */}
+        <section id="catalog" className="grid items-center gap-12 lg:grid-cols-12">
           <div
             className={`space-y-6 ${
               hasOwnedBook ? "lg:col-span-12" : "lg:col-span-7"
@@ -146,7 +151,7 @@ export default async function HomePage() {
             <p className="text-base leading-relaxed text-slate-600 sm:text-lg">
               Beginner self-study education covering how markets work, order
               types, reading charts, risk sizing, trading psychology, and
-              building a plan, with practice questions and tools.
+              building a plan, with practice questions and study tools.
             </p>
 
             <div className="flex flex-wrap items-center gap-4 pt-2">
@@ -187,11 +192,11 @@ export default async function HomePage() {
           </div>
 
           {!hasOwnedBook && (
-            <div id="library" className="lg:col-span-5">
+            <div className="lg:col-span-5">
               <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                   <span className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-700">
-                    Standard Edition · 2026
+                    Current Catalog · Edition 2026
                   </span>
                   <span className="font-mono text-xs text-slate-500">
                     {book.page_count
@@ -204,7 +209,7 @@ export default async function HomePage() {
                   <img
                     src={coverSrc}
                     alt={`${book.title} cover`}
-                    className="w-full h-auto object-cover"
+                    className="h-auto w-full object-cover"
                   />
                 </div>
 
@@ -236,77 +241,100 @@ export default async function HomePage() {
           )}
         </section>
 
-        <section className="grid gap-6 border-t border-slate-200 pt-14 sm:grid-cols-3">
-          <div className="rounded-lg border border-slate-200 bg-white p-6">
-            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-700">
-              01. Direct Checkout
+        {/* About ZERO LINE */}
+        <section
+          id="about"
+          className="rounded-xl border border-slate-200 bg-white p-8 sm:p-10 shadow-sm space-y-8"
+        >
+          <div className="max-w-3xl space-y-3">
+            <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-amber-700">
+              About ZERO LINE
             </p>
-            <h3 className="mt-2 text-base font-semibold text-slate-950">
-              No Account Required to Buy
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600">
-              Complete your purchase directly through Stripe using your email
-              address.
-            </p>
-          </div>
-
-          <div className="rounded-lg border border-slate-200 bg-white p-6">
-            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-700">
-              02. Member Library and Chat
-            </p>
-            <h3 className="mt-2 text-base font-semibold text-slate-950">
-              Account Access and In-App Chat
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600">
-              Sign in with your account to use the member chat and open
-              purchased guides inside the platform reader.
+            <h2 className="text-2xl font-bold text-slate-950 sm:text-3xl">
+              Structured trading education built for independent learners.
+            </h2>
+            <p className="text-sm leading-relaxed text-slate-600 sm:text-base">
+              ZERO LINE focuses on foundational market mechanics, risk
+              discipline, chart literacy, and decision making without hype,
+              signals, or shortcuts. Every guide is designed to be read at your
+              own pace inside a clean, distraction-free workspace.
             </p>
           </div>
 
-          <div className="rounded-lg border border-slate-200 bg-white p-6">
-            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-700">
-              03. Pre-Account Inquiries
-            </p>
-            <h3 className="mt-2 text-base font-semibold text-slate-950">
-              Email Support Before Signing Up
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600">
-              Don&apos;t have an account yet? Send a question by email before
-              getting started.
-            </p>
+          <div className="grid gap-6 border-t border-slate-100 pt-8 sm:grid-cols-3">
+            <div>
+              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-700">
+                01. Curriculum First
+              </p>
+              <h3 className="mt-2 text-base font-semibold text-slate-950">
+                Core Concepts Before Execution
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                Learn how liquidity, order types, volatility, and position
+                sizing fit together before risking capital.
+              </p>
+            </div>
+
+            <div>
+              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-700">
+                02. Protected In-App Reading
+              </p>
+              <h3 className="mt-2 text-base font-semibold text-slate-950">
+                Built for Your Member Library
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                Purchased editions open directly in your web reader with zoom,
+                page controls, and fullscreen mode.
+              </p>
+            </div>
+
+            <div>
+              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-700">
+                03. Expandable Catalog
+              </p>
+              <h3 className="mt-2 text-base font-semibold text-slate-950">
+                Designed to Grow With New Guides
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                Start with Trading Foundations and access future releases from
+                one unified student account.
+              </p>
+            </div>
           </div>
         </section>
 
+        {/* Contact and Support */}
         <section
-          id="ask-instructor"
+          id="contact"
           className="rounded-xl border border-slate-200 bg-white p-8 sm:p-10 shadow-sm"
         >
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
             <div className="space-y-3 lg:col-span-7">
               <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-amber-700">
-                Questions and Member Support
+                Contact and Support
               </p>
               <h2 className="text-2xl font-bold text-slate-950 sm:text-3xl">
-                Questions about {book.title} or getting started?
+                Questions about {book.title} or your account?
               </h2>
               <p className="text-sm leading-relaxed text-slate-600 sm:text-base">
-                Reach out by email if you don&apos;t have an account yet, or sign
-                in to your member area for direct in-app support and reading.
+                Send an email to {supportEmail} for pre-purchase questions, or
+                sign in to your member library to access your purchased book and
+                support tools.
               </p>
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row lg:col-span-5 lg:justify-end">
               <a
-                href={`mailto:${supportEmail}?subject=${encodeURIComponent(`${book.title} Question`)}`}
+                href={`mailto:${supportEmail}?subject=${encodeURIComponent(`${book.title} Inquiry`)}`}
                 className="rounded-md bg-slate-900 px-5 py-3 text-center text-sm font-semibold text-white transition hover:bg-slate-800"
               >
-                Ask a Question
+                Email Support
               </a>
               <Link
                 href={user ? "/dashboard" : "/login"}
                 className="rounded-md border border-slate-300 bg-slate-50 px-5 py-3 text-center text-sm font-medium text-slate-800 transition hover:bg-slate-100"
               >
-                Open Student Library
+                {user ? "Go to Library" : "Student Sign In"}
               </Link>
             </div>
           </div>
@@ -314,12 +342,12 @@ export default async function HomePage() {
       </main>
 
       <a
-        href={`mailto:${supportEmail}?subject=${encodeURIComponent(`ZERO LINE Question`)}`}
-        aria-label="Ask a Question by Email"
+        href={`mailto:${supportEmail}?subject=${encodeURIComponent("ZERO LINE Contact")}`}
+        aria-label="Contact ZERO LINE by Email"
         className="fixed bottom-6 right-6 z-30 inline-flex items-center gap-2 rounded-full bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-slate-800"
       >
         <span className="h-2 w-2 rounded-full bg-emerald-400" />
-        Ask a Question
+        Contact
       </a>
 
       <footer className="border-t border-slate-200 bg-white py-6 text-center font-mono text-xs text-slate-500">
