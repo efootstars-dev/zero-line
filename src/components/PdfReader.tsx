@@ -5,14 +5,18 @@ import {
   ZoomIn,
   ZoomOut,
   RotateCcw,
-  ExternalLink,
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
+  Minimize2,
   Loader2,
   AlertCircle,
 } from "lucide-react";
 
-type PdfReaderProps = {
+type PDFReaderProps = {
   src: string;
   title: string;
+  watermarkText?: string;
 };
 
 type PdfJsPage = {
@@ -90,14 +94,57 @@ function loadPdfJsScript(): Promise<PdfJsGlobal> {
   });
 }
 
-export default function PdfReader({ src, title }: PdfReaderProps) {
-  const pagesContainerRef = useRef<HTMLDivElement | null>(null);
+function drawWatermark(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  text: string
+) {
+  if (!text) return;
+  ctx.save();
+  ctx.globalAlpha = 0.11;
+  ctx.fillStyle = "#1e293b";
+  ctx.font = "600 16px sans-serif";
+  ctx.translate(width / 2, height / 2);
+  ctx.rotate((-28 * Math.PI) / 180);
+
+  const stepX = 280;
+  const stepY = 170;
+
+  for (let y = -height; y <= height; y += stepY) {
+    for (let x = -width; x <= width; x += stepX) {
+      ctx.fillText(text, x, y);
+    }
+  }
+  ctx.restore();
+}
+
+export default function PDFReader({
+  src,
+  title,
+  watermarkText = "Leitor protegido",
+}: PDFReaderProps) {
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [pdfDoc, setPdfDoc] = useState<PdfJsDocument | null>(null);
   const [numPages, setNumPages] = useState<number>(0);
-  const [scale, setScale] = useState<number>(1.1);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageInput, setPageInput] = useState<string>("1");
+  const [scale, setScale] = useState<number>(1.15);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [rendering, setRendering] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    function handleFullscreenChange() {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    }
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -122,6 +169,8 @@ export default function PdfReader({ src, title }: PdfReaderProps) {
         if (cancelled) return;
         setPdfDoc(doc);
         setNumPages(doc.numPages);
+        setCurrentPage(1);
+        setPageInput("1");
       } catch (err) {
         if (cancelled) return;
         setError(
@@ -145,47 +194,40 @@ export default function PdfReader({ src, title }: PdfReaderProps) {
 
   useEffect(() => {
     const doc = pdfDoc;
-    const container = pagesContainerRef.current;
-    if (!doc || !container) return;
+    const canvas = canvasRef.current;
+    if (!doc || !canvas) return;
 
     let cancelled = false;
 
-    async function renderAllPages() {
-      if (!doc || !container) return;
+    async function renderCurrentPage() {
+      if (!doc || !canvas) return;
       setRendering(true);
-      container.innerHTML = "";
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
       try {
-        for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber++) {
-          if (cancelled) return;
+        const page = await doc.getPage(currentPage);
+        if (cancelled) return;
 
-          const page = await doc.getPage(pageNumber);
-          const viewport = page.getViewport({ scale });
+        const viewport = page.getViewport({ scale });
+        const context = canvas.getContext("2d");
+        if (!context) return;
 
-          const card = document.createElement("div");
-          card.className =
-            "mx-auto w-fit max-w-full overflow-hidden rounded-xl border border-white/10 bg-white shadow-xl";
+        canvas.width = Math.floor(viewport.width * dpr);
+        canvas.height = Math.floor(viewport.height * dpr);
+        canvas.style.width = `${Math.floor(viewport.width)}px`;
+        canvas.style.height = `${Math.floor(viewport.height)}px`;
+        canvas.style.maxWidth = "100%";
+        canvas.style.display = "block";
+        canvas.draggable = false;
 
-          const canvas = document.createElement("canvas");
-          const context = canvas.getContext("2d");
-          if (!context) continue;
+        context.setTransform(dpr, 0, 0, dpr, 0, 0);
+        context.clearRect(0, 0, viewport.width, viewport.height);
 
-          canvas.width = Math.floor(viewport.width * dpr);
-          canvas.height = Math.floor(viewport.height * dpr);
-          canvas.style.width = `${Math.floor(viewport.width)}px`;
-          canvas.style.height = `${Math.floor(viewport.height)}px`;
-          canvas.style.maxWidth = "100%";
-          canvas.style.display = "block";
+        await page.render({ canvasContext: context, viewport }).promise;
+        if (cancelled) return;
 
-          context.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-          card.appendChild(canvas);
-          container.appendChild(card);
-
-          await page.render({ canvasContext: context, viewport }).promise;
-        }
+        drawWatermark(context, viewport.width, viewport.height, watermarkText);
       } finally {
         if (!cancelled) {
           setRendering(false);
@@ -193,25 +235,97 @@ export default function PdfReader({ src, title }: PdfReaderProps) {
       }
     }
 
-    renderAllPages();
+    renderCurrentPage();
 
     return () => {
       cancelled = true;
     };
-  }, [pdfDoc, scale]);
+  }, [pdfDoc, currentPage, scale, watermarkText]);
+
+  function goToPage(target: number) {
+    if (numPages <= 0) return;
+    const clamped = Math.max(1, Math.min(numPages, target));
+    setCurrentPage(clamped);
+    setPageInput(String(clamped));
+  }
+
+  function handlePageSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const parsed = Number.parseInt(pageInput, 10);
+    if (!Number.isNaN(parsed)) {
+      goToPage(parsed);
+    } else {
+      setPageInput(String(currentPage));
+    }
+  }
+
+  async function toggleFullscreen() {
+    const el = wrapperRef.current;
+    if (!el) return;
+
+    try {
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        await el.requestFullscreen();
+      } else if (document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen();
+      } else {
+        setIsFullscreen((prev) => !prev);
+      }
+    } catch {
+      setIsFullscreen((prev) => !prev);
+    }
+  }
 
   return (
-    <div className="flex flex-1 flex-col">
-      {/* Barra de controles */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-surfaceElevated/70 px-4 py-2.5 text-xs text-slate-200">
-        <div className="flex items-center gap-3">
-          <span className="font-mono text-slate-300">
-            {numPages > 0 ? `${numPages} páginas` : "Preparando livro..."}
-          </span>
+    <div
+      ref={wrapperRef}
+      className={`flex flex-1 flex-col select-none ${
+        isFullscreen ? "fixed inset-0 z-50 bg-obsidian" : ""
+      }`}
+      onContextMenu={(e) => e.preventDefault()}
+      onDragStart={(e) => e.preventDefault()}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-surfaceElevated/80 px-4 py-2.5 text-xs text-slate-200">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => goToPage(currentPage - 1)}
+            disabled={currentPage <= 1 || loading}
+            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white disabled:opacity-40"
+            aria-label="Página anterior"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+          </button>
+
+          <form onSubmit={handlePageSubmit} className="flex items-center gap-1.5">
+            <input
+              type="text"
+              inputMode="numeric"
+              value={pageInput}
+              onChange={(e) => setPageInput(e.target.value)}
+              onBlur={() => setPageInput(String(currentPage))}
+              className="w-12 rounded-lg border border-white/15 bg-surface px-2 py-1 text-center font-mono text-white focus:border-gold focus:outline-none"
+              aria-label="Número da página"
+            />
+            <span className="font-mono text-slate-400">
+              / {numPages > 0 ? numPages : "-"}
+            </span>
+          </form>
+
+          <button
+            type="button"
+            onClick={() => goToPage(currentPage + 1)}
+            disabled={numPages === 0 || currentPage >= numPages || loading}
+            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white disabled:opacity-40"
+            aria-label="Próxima página"
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+
           {rendering && (
-            <span className="inline-flex items-center gap-1.5 text-gold">
+            <span className="ml-1 inline-flex items-center gap-1.5 text-gold">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Renderizando páginas...
+              <span className="hidden sm:inline">Renderizando...</span>
             </span>
           )}
         </div>
@@ -220,9 +334,9 @@ export default function PdfReader({ src, title }: PdfReaderProps) {
           <button
             type="button"
             onClick={() =>
-              setScale((prev) => Math.max(0.7, Number((prev - 0.15).toFixed(2))))
+              setScale((prev) => Math.max(0.75, Number((prev - 0.15).toFixed(2))))
             }
-            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
+            className="inline-flex items-center rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
             aria-label="Diminuir zoom"
           >
             <ZoomOut className="h-3.5 w-3.5" />
@@ -237,7 +351,7 @@ export default function PdfReader({ src, title }: PdfReaderProps) {
             onClick={() =>
               setScale((prev) => Math.min(2.2, Number((prev + 0.15).toFixed(2))))
             }
-            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
+            className="inline-flex items-center rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
             aria-label="Aumentar zoom"
           >
             <ZoomIn className="h-3.5 w-3.5" />
@@ -245,26 +359,33 @@ export default function PdfReader({ src, title }: PdfReaderProps) {
 
           <button
             type="button"
-            onClick={() => setScale(1.1)}
-            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
+            onClick={() => setScale(1.15)}
+            className="inline-flex items-center rounded-lg border border-white/15 bg-surface px-2.5 py-1.5 text-slate-200 transition hover:border-white/30 hover:text-white"
             aria-label="Resetar zoom"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
 
-          <a
-            href={src}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
+            onClick={toggleFullscreen}
             className="inline-flex items-center gap-1.5 rounded-lg border border-gold/40 bg-gold/10 px-3 py-1.5 font-medium text-gold transition hover:bg-gold/20"
           >
-            <span>Abrir PDF</span>
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
+            {isFullscreen ? (
+              <>
+                <Minimize2 className="h-3.5 w-3.5" />
+                <span>Sair da tela cheia</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-3.5 w-3.5" />
+                <span>Tela cheia</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
 
-      {/* Estado de carregamento */}
       {loading && (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-sm text-slate-300">
           <Loader2 className="h-6 w-6 animate-spin text-gold" />
@@ -272,7 +393,6 @@ export default function PdfReader({ src, title }: PdfReaderProps) {
         </div>
       )}
 
-      {/* Estado de erro */}
       {error && !loading && (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-10 text-center text-sm text-red-300">
           <AlertCircle className="h-6 w-6 text-red-400" />
@@ -280,13 +400,15 @@ export default function PdfReader({ src, title }: PdfReaderProps) {
         </div>
       )}
 
-      {/* Área de leitura com rolagem */}
       <div
-        ref={pagesContainerRef}
-        className={`flex-1 space-y-6 overflow-y-auto bg-obsidian/80 p-4 sm:p-6 ${
+        className={`flex flex-1 items-start justify-center overflow-auto bg-obsidian/85 p-4 sm:p-6 ${
           loading || error ? "hidden" : ""
         }`}
-      />
+      >
+        <div className="w-fit max-w-full overflow-hidden rounded-xl border border-white/10 bg-white shadow-2xl">
+          <canvas ref={canvasRef} />
+        </div>
+      </div>
     </div>
   );
 }
