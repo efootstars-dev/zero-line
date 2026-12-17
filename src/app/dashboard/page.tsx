@@ -26,7 +26,7 @@ const FALLBACK_CATALOG: LibraryProduct[] = [
     slug: "trading-foundations",
     title: "Trading Foundations",
     subtitle:
-      "Markets, Orders, Charts, Risk, Psychology & Trading Plan — 6 structured modules, exercises, cheat sheets & notes.",
+      "Markets, Orders, Charts, Risk, Psychology and Trading Plan: 6 structured modules, exercises, cheat sheets and notes.",
     price_cents: 2400,
     currency: "USD",
     page_count: 54,
@@ -54,9 +54,9 @@ export default async function DashboardPage() {
   const userEmail = user.email?.toLowerCase().trim() ?? "";
 
   const [
-    { data: activeProducts, error: productsError },
-    { data: ordersByUser, error: ordersByUserError },
-    { data: ordersByEmail, error: ordersByEmailError },
+    { data: activeProducts },
+    { data: ordersByUser },
+    { data: ordersByEmail },
   ] = await Promise.all([
     adminClient
       .from("products")
@@ -129,6 +129,12 @@ export default async function DashboardPage() {
               >
                 Library
               </Link>
+              <a
+                href="#support-chat"
+                className="rounded-lg px-3.5 py-1.5 text-xs font-medium text-slate-400 transition hover:text-white"
+              >
+                Support Chat
+              </a>
               <Link
                 href="/"
                 className="rounded-lg px-3.5 py-1.5 text-xs font-medium text-slate-400 transition hover:text-white"
@@ -168,7 +174,7 @@ export default async function DashboardPage() {
             <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-obsidian px-3 py-1 font-mono text-[11px] text-gold">
               <span>ZERO LINE APP</span>
               <span className="text-slate-600">•</span>
-              <span className="text-slate-300">BOOKSTORE &amp; READER</span>
+              <span className="text-slate-300">BOOKSTORE AND READER</span>
             </div>
             <h1 className="mt-3 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
               My Bookshelf
@@ -180,6 +186,13 @@ export default async function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-3 self-start sm:self-center">
+            <a
+              href="#support-chat"
+              className="rounded-xl border border-gold/40 bg-gold/10 px-4 py-2.5 text-xs font-semibold text-gold transition hover:bg-gold/20"
+            >
+              Open Support Chat
+            </a>
+
             <div className="rounded-xl border border-white/10 bg-obsidian px-4 py-3">
               <div className="font-mono text-[10px] tracking-wider text-slate-400 uppercase">
                 Unlocked Titles
@@ -280,8 +293,7 @@ export default async function DashboardPage() {
                           href={checkoutUrl}
                           className="inline-flex w-full items-center justify-center rounded-xl border border-gold/50 bg-gold/10 px-4 py-3 text-sm font-semibold text-gold transition hover:bg-gold hover:text-obsidian"
                         >
-                          Unlock Book —{" "}
-                          {formatCurrency(product.price_cents, product.currency)}
+                          Unlock Book ({formatCurrency(product.price_cents, product.currency)})
                         </a>
                       )}
                     </div>
@@ -292,7 +304,22 @@ export default async function DashboardPage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-white/10 bg-surface p-6">
+        <section
+          id="support-chat"
+          className="rounded-2xl border border-white/10 bg-surface p-6 space-y-4"
+        >
+          <div>
+            <p className="font-mono text-[11px] uppercase tracking-wider text-gold">
+              Member Support
+            </p>
+            <h2 className="mt-1 text-lg font-semibold text-white">
+              Start a Conversation with Support
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-400">
+              Send a message directly from your account to open or continue
+              your support thread.
+            </p>
+          </div>
           <SupportChat userEmail={user.email ?? ""} />
         </section>
 
@@ -335,17 +362,6 @@ export default async function DashboardPage() {
               </tbody>
             </table>
           </div>
-        </section>
-
-        <section className="rounded-2xl border border-amber-500/30 bg-obsidian p-4 font-mono text-xs text-slate-300 space-y-1">
-          <div>DEBUG user.id: {user.id}</div>
-          <div>DEBUG user.email: {user.email}</div>
-          <div>DEBUG ordersByUser count: {ordersByUser?.length ?? "null"}</div>
-          <div>DEBUG ordersByUser error: {ordersByUserError?.message ?? "none"}</div>
-          <div>DEBUG ordersByEmail count: {ordersByEmail?.length ?? "null"}</div>
-          <div>DEBUG ordersByEmail error: {ordersByEmailError?.message ?? "none"}</div>
-          <div>DEBUG activeProducts count: {activeProducts?.length ?? "null"}</div>
-          <div>DEBUG activeProducts error: {productsError?.message ?? "none"}</div>
         </section>
       </main>
     </div>
