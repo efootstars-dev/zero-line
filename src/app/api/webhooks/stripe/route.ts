@@ -55,13 +55,48 @@ export async function POST(request: NextRequest) {
       .eq("email", customerEmail)
       .maybeSingle();
 
-    let { data: product } = await supabase
-      .from("products")
-      .select("id, name, price_cents, currency")
-      .eq("is_active", true)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle();
+    const identifierFromSession =
+      session.metadata?.product_id ||
+      session.metadata?.product_slug ||
+      session.metadata?.slug ||
+      null;
+
+    let product: {
+      id: string;
+      name?: string | null;
+      price_cents?: number | null;
+      currency?: string | null;
+    } | null = null;
+
+    if (identifierFromSession) {
+      const { data: byId } = await supabase
+        .from("products")
+        .select("id, name, price_cents, currency")
+        .eq("id", identifierFromSession)
+        .maybeSingle();
+
+      if (byId) {
+        product = byId;
+      } else {
+        const { data: bySlug } = await supabase
+          .from("products")
+          .select("id, name, price_cents, currency")
+          .eq("slug", identifierFromSession)
+          .maybeSingle();
+        product = bySlug ?? null;
+      }
+    }
+
+    if (!product) {
+      const { data: activeProduct } = await supabase
+        .from("products")
+        .select("id, name, price_cents, currency")
+        .eq("is_active", true)
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      product = activeProduct ?? null;
+    }
 
     if (!product) {
       const { data: anyProduct } = await supabase
@@ -73,7 +108,7 @@ export async function POST(request: NextRequest) {
       product = anyProduct ?? null;
     }
 
-    const productId = session.metadata?.product_id || product?.id || null;
+    const productId = product?.id ?? null;
 
     if (!productId) {
       console.error("Nenhum productId encontrado para sessão:", session.id);
