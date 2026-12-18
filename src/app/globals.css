@@ -1,19 +1,21 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
 :root {
-  color-scheme: dark;
+  --zl-bg: #F7F9FB;
+  --zl-surface: #FFFFFF;
+  --zl-border: #DCE4EC;
+  --zl-ink: #071521;
+  --zl-ink-hover: #13293D;
+  --zl-muted: #536878;
+  --zl-cta: #F5A623;
+  --zl-cta-hover: #E29514;
+  --zl-teal: #00C4B4;
+  --zl-amber: #F5A623;
+  --zl-coral: #FF5A4E;
 }
 
 html,
 body {
-  background-color: #07090e;
-  color: #f8fafc;
-  overflow-x: hidden;
-}
-
-::selection {
-  background-color: rgba(212, 175, 55, 0.28);
-  color: #f8fafc;
+  background-color: var(--zl-bg);
+  color: var(--zl-ink);
 }
