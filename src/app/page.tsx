@@ -16,18 +16,57 @@ type ProductRow = {
   cover_url?: string | null;
 };
 
+type ModuleItem = {
+  number: string;
+  title: string;
+  summary: string;
+};
+
 const TRADING_FOUNDATIONS_FALLBACK: ProductRow = {
   id: "trading-foundations",
   slug: "trading-foundations",
   title: "Trading Foundations",
   subtitle: "Markets, Orders, Charts, Risk, Psychology and Trading Plan",
   description:
-    "Beginner self-study guide across six modules with practice questions, explained answers, cheat sheets, glossary, and final assessment.",
+    "Beginner self study guide across six modules with practice questions, explained answers, cheat sheets, glossary, and final assessment.",
   price_cents: 2499,
   currency: "USD",
   page_count: 54,
   cover_url: "/trading-foundations-cover.png",
 };
+
+const CURRICULUM_MODULES: ModuleItem[] = [
+  {
+    number: "01",
+    title: "Markets and Mechanics",
+    summary: "How exchanges, liquidity, spreads, and sessions work together.",
+  },
+  {
+    number: "02",
+    title: "Order Types and Execution",
+    summary: "Market, limit, stop, and slippage basics before placing entries.",
+  },
+  {
+    number: "03",
+    title: "Reading Charts",
+    summary: "Structure, trends, timeframes, volume, and common visual traps.",
+  },
+  {
+    number: "04",
+    title: "Risk Sizing and Protection",
+    summary: "Position sizing, stop placement, and drawdown boundaries.",
+  },
+  {
+    number: "05",
+    title: "Trading Psychology",
+    summary: "Handling impatience, overtrading, and emotional bias.",
+  },
+  {
+    number: "06",
+    title: "Building Your Trading Plan",
+    summary: "Rules, checklists, review habits, and final assessment.",
+  },
+];
 
 export default async function HomePage() {
   const supabase = await createClient();
@@ -93,6 +132,12 @@ export default async function HomePage() {
               Catalog
             </a>
             <a
+              href="#modules"
+              className="hidden text-slate-600 transition hover:text-slate-950 sm:inline"
+            >
+              Modules
+            </a>
+            <a
               href="#about"
               className="hidden text-slate-600 transition hover:text-slate-950 md:inline"
             >
@@ -133,7 +178,6 @@ export default async function HomePage() {
       </header>
 
       <main className="mx-auto w-full max-w-6xl px-6 py-16 space-y-20">
-        {/* Hero and Catalog Showcase */}
         <section id="catalog" className="grid items-center gap-12 lg:grid-cols-12">
           <div
             className={`space-y-6 ${
@@ -149,7 +193,7 @@ export default async function HomePage() {
             </h1>
 
             <p className="text-base leading-relaxed text-slate-600 sm:text-lg">
-              Beginner self-study education covering how markets work, order
+              Beginner self study education covering how markets work, order
               types, reading charts, risk sizing, trading psychology, and
               building a plan, with practice questions and study tools.
             </p>
@@ -189,6 +233,13 @@ export default async function HomePage() {
                 </>
               )}
             </div>
+
+            {!hasOwnedBook && (
+              <p className="text-sm text-slate-500">
+                Instant web reader access after checkout. Use the same email at
+                Stripe checkout to sign in.
+              </p>
+            )}
           </div>
 
           {!hasOwnedBook && (
@@ -222,7 +273,7 @@ export default async function HomePage() {
                 <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-5">
                   <div>
                     <span className="block font-mono text-[11px] uppercase tracking-wider text-slate-500">
-                      One-Time Purchase
+                      One Time Purchase
                     </span>
                     <span className="text-2xl font-bold text-slate-950">
                       {formatCurrency(book.price_cents, book.currency)}
@@ -236,12 +287,53 @@ export default async function HomePage() {
                     Buy Now
                   </a>
                 </div>
+
+                <p className="mt-3 text-xs text-slate-500">
+                  Unlocks directly in your member reader using your checkout
+                  email.
+                </p>
               </div>
             </div>
           )}
         </section>
 
-        {/* About ZERO LINE */}
+        <section
+          id="modules"
+          className="rounded-xl border border-slate-200 bg-white p-8 sm:p-10 shadow-sm space-y-8"
+        >
+          <div className="max-w-3xl space-y-3">
+            <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-amber-700">
+              What Is Inside
+            </p>
+            <h2 className="text-2xl font-bold text-slate-950 sm:text-3xl">
+              Six structured modules from zero to a written plan.
+            </h2>
+            <p className="text-sm leading-relaxed text-slate-600 sm:text-base">
+              Includes practice questions, explained answers, cheat sheets,
+              glossary terms, and a final assessment inside your reader.
+            </p>
+          </div>
+
+          <div className="grid gap-5 border-t border-slate-100 pt-8 sm:grid-cols-2 lg:grid-cols-3">
+            {CURRICULUM_MODULES.map((mod) => (
+              <div
+                key={mod.number}
+                className="rounded-lg border border-slate-200 bg-slate-50/70 p-5"
+              >
+                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-700">
+                  Module {mod.number}
+                </p>
+                <h3 className="mt-2 text-base font-semibold text-slate-950">
+                  {mod.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                  {mod.summary}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
         <section
           id="about"
           className="rounded-xl border border-slate-200 bg-white p-8 sm:p-10 shadow-sm space-y-8"
@@ -257,7 +349,7 @@ export default async function HomePage() {
               ZERO LINE focuses on foundational market mechanics, risk
               discipline, chart literacy, and decision making without hype,
               signals, or shortcuts. Every guide is designed to be read at your
-              own pace inside a clean, distraction-free workspace.
+              own pace inside a clean, distraction free workspace.
             </p>
           </div>
 
@@ -277,7 +369,7 @@ export default async function HomePage() {
 
             <div>
               <p className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-700">
-                02. Protected In-App Reading
+                02. Instant Online Reader
               </p>
               <h3 className="mt-2 text-base font-semibold text-slate-950">
                 Built for Your Member Library
@@ -303,7 +395,6 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Contact and Support */}
         <section
           id="contact"
           className="rounded-xl border border-slate-200 bg-white p-8 sm:p-10 shadow-sm"
@@ -317,7 +408,7 @@ export default async function HomePage() {
                 Questions about {book.title} or your account?
               </h2>
               <p className="text-sm leading-relaxed text-slate-600 sm:text-base">
-                Send an email to {supportEmail} for pre-purchase questions, or
+                Send an email to {supportEmail} for pre purchase questions, or
                 sign in to your member library to access your purchased book and
                 support tools.
               </p>
