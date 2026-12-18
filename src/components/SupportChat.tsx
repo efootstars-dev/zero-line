@@ -133,23 +133,23 @@ export default function SupportChat({ userEmail }: SupportChatProps) {
   }
 
   return (
-    <div className="rounded-xl border border-white/10 bg-surface p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
+    <div className="rounded-xl border border-[#DCE4EC] bg-[#F7F9FB] p-5 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCE4EC] pb-4">
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-gold">
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#008C82]">
             Member Support Chat
           </p>
-          <h2 className="mt-1 text-xl font-semibold text-white">
+          <h3 className="mt-1 text-lg font-bold text-[#071521]">
             {isAdmin
-              ? "Inbox — Member Conversations"
+              ? "Inbox: Member Conversations"
               : "Direct Support with ZERO LINE"}
-          </h2>
+          </h3>
         </div>
 
         <button
           type="button"
           onClick={loadMessages}
-          className="rounded-md border border-white/15 bg-surfaceElevated px-3 py-1.5 font-mono text-xs text-slate-300 transition hover:text-white"
+          className="rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-1.5 font-mono text-xs font-medium text-[#071521] transition hover:bg-[#E6ECF2]"
         >
           Refresh
         </button>
@@ -158,7 +158,7 @@ export default function SupportChat({ userEmail }: SupportChatProps) {
       {isAdmin && (
         <div className="mt-4 flex flex-wrap gap-2">
           {threads.length === 0 ? (
-            <p className="text-xs text-slate-400">No member messages yet.</p>
+            <p className="text-xs text-[#536878]">No member messages yet.</p>
           ) : (
             threads.map((email) => {
               const active = email === selectedThreadEmail;
@@ -167,10 +167,10 @@ export default function SupportChat({ userEmail }: SupportChatProps) {
                   key={email}
                   type="button"
                   onClick={() => setSelectedThreadEmail(email)}
-                  className={`rounded-md px-3 py-1.5 font-mono text-xs transition ${
+                  className={`rounded-lg px-3 py-1.5 font-mono text-xs transition ${
                     active
-                      ? "bg-gold text-obsidian font-semibold"
-                      : "border border-white/15 bg-surfaceElevated text-slate-300 hover:text-white"
+                      ? "bg-[#071521] font-semibold text-white shadow-sm"
+                      : "border border-[#CBD5E1] bg-white text-[#536878] hover:text-[#071521]"
                   }`}
                 >
                   {email}
@@ -181,11 +181,11 @@ export default function SupportChat({ userEmail }: SupportChatProps) {
         </div>
       )}
 
-      <div className="mt-4 max-h-80 space-y-3 overflow-y-auto rounded-lg border border-white/10 bg-obsidian/70 p-4">
+      <div className="mt-4 max-h-80 space-y-3 overflow-y-auto rounded-xl border border-[#DCE4EC] bg-white p-4">
         {loading ? (
-          <p className="text-sm text-slate-400">Loading messages...</p>
+          <p className="text-sm text-[#536878]">Loading messages...</p>
         ) : visibleMessages.length === 0 ? (
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-[#536878]">
             {isAdmin
               ? "Select an email above to view and reply to messages."
               : `No messages yet. Send a message below as ${userEmail}.`}
@@ -196,14 +196,14 @@ export default function SupportChat({ userEmail }: SupportChatProps) {
             return (
               <div
                 key={msg.id}
-                className={`rounded-lg border px-3.5 py-2.5 text-sm ${
+                className={`rounded-xl border px-3.5 py-2.5 text-sm ${
                   isFromAdmin
-                    ? "ml-auto max-w-[85%] border-gold/40 bg-gold/10 text-white"
-                    : "mr-auto max-w-[85%] border-white/10 bg-surfaceElevated text-slate-100"
+                    ? "ml-auto max-w-[85%] border-[#F5A623]/40 bg-[#F5A623]/12 text-[#071521]"
+                    : "mr-auto max-w-[85%] border-[#DCE4EC] bg-[#F7F9FB] text-[#071521]"
                 }`}
               >
-                <div className="mb-1 flex items-center justify-between gap-4 font-mono text-[11px] text-slate-400">
-                  <span>
+                <div className="mb-1 flex items-center justify-between gap-4 font-mono text-[11px] text-[#536878]">
+                  <span className="font-semibold">
                     {isFromAdmin ? "ZERO LINE Support" : msg.customer_email}
                   </span>
                   <span>
@@ -213,14 +213,18 @@ export default function SupportChat({ userEmail }: SupportChatProps) {
                     })}
                   </span>
                 </div>
-                <p className="whitespace-pre-wrap break-words">{msg.message}</p>
+                <p className="whitespace-pre-wrap break-words leading-relaxed">
+                  {msg.message}
+                </p>
               </div>
             );
           })
         )}
       </div>
 
-      {errorMsg && <p className="mt-3 text-xs text-red-400">{errorMsg}</p>}
+      {errorMsg && (
+        <p className="mt-3 text-xs font-medium text-[#C4342A]">{errorMsg}</p>
+      )}
 
       <form onSubmit={handleSend} className="mt-4 flex gap-3">
         <input
@@ -232,12 +236,12 @@ export default function SupportChat({ userEmail }: SupportChatProps) {
               ? "Write a reply to this member..."
               : "Type your question or support request..."
           }
-          className="flex-1 rounded-md border border-white/15 bg-obsidian px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-gold focus:outline-none"
+          className="flex-1 rounded-xl border border-[#CBD5E1] bg-white px-4 py-2.5 text-sm text-[#071521] placeholder:text-[#94A3B8] focus:border-[#071521] focus:outline-none"
         />
         <button
           type="submit"
           disabled={sending || !draft.trim()}
-          className="rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-obsidian transition hover:bg-goldLight disabled:opacity-50"
+          className="rounded-xl bg-[#F5A623] px-5 py-2.5 text-sm font-semibold text-[#071521] shadow-sm transition hover:bg-[#E29514] disabled:opacity-50"
         >
           {sending ? "Sending..." : "Send"}
         </button>
